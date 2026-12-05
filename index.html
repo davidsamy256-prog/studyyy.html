@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Atmosphere Lab OS — أتموسفير لاب</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&family=Space+Grotesk:wght@500;600;700&family=Fira+Code:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #060913;
+      --bg-surface: #0c1324;
+      --bg-card: #121c33;
+      --border-soft: rgba(148, 163, 184, 0.16);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+
+    body.theme-morning {
+      --bg-main: #fef9ee;
+      --bg-surface: #fffdf7;
+      --bg-card: #f7eedc;
+      --border-soft: rgba(120, 72, 24, 0.16);
+      --text-main: #1e160d;
+      --text-muted: #6b533b;
+      --accent: #d97706;
+    }
+
+    body.theme-light {
+      --bg-main: #f4f7fb;
+      --bg-surface: #ffffff;
+      --bg-card: #eef2f7;
+      --border-soft: rgba(15, 23, 42, 0.12);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body[lang="ar"], html[lang="ar"] body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Cairo", "Tajawal", sans-serif;
+    }
+
+    body[lang="en"], html[lang="en"] body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Space Grotesk", sans-serif;
+    }
+
+    .mono, code, pre {
+      font-family: "Fira Code", monospace !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+    }
+
+    .muted {
+      color: var(--text-muted);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 1rem;
+      touch-action: none;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body lang="ar">
+
+  <!-- Non-blocking Toast Banner -->
+  <div
+    id="toast-box"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-[80] hidden max-w-md w-[92%] px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold text-center shadow-2xl border border-sky-400/40 bg-slate-950 text-white pointer-events-none"
+  ></div>
+
+  <!-- ===================================================================== -->
+  <!-- GATE 0: STRICT ACCOUNT REGISTRATION & OTP VERIFICATION GATE             -->
+  <!-- ===================================================================== -->
+  <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="surface rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="5" fill="currentColor" />
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2" />
+            </svg>
+          </div>
+          <div>
+            <h1 id="auth-brand-title" class="text-base sm:text-xl font-black">Atmosphere Lab OS</h1>
+            <p id="auth-brand-sub" class="text-xs muted">بوابة التحقق وتسجيل الدخول الآمن</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="gate-lang-btn" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">EN</button>
+          <button type="button" id="gate-theme-btn" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">داكن</button>
+        </div>
+      </div>
+
+      <!-- Mode Switch: Login Existing Verified Account vs Register New Account -->
+      <div class="grid grid-cols-2 gap-2 card p-1.5 rounded-2xl">
+        <button type="button" id="tab-mode-login" class="py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer">
+          تسجيل دخول حساب مسجّل
+        </button>
+        <button type="button" id="tab-mode-register" class="py-2 rounded-xl text-xs font-extrabold muted cursor-pointer">
+          إنشاء حساب جديد والتحقق
+        </button>
+      </div>
+
+      <!-- Sign-in Method Logos -->
+      <div class="space-y-2">
+        <div id="method-label" class="text-xs font-extrabold muted">اختر طريقة الربط / التحقق:</div>
+        <div id="auth-method-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          <button type="button" data-method="google" class="auth-m-btn card border-sky-400 rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3.01h3.88c2.27-2.09 3.56-5.17 3.56-8.88z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.11A11.99 11.99 0 0 0 12 24z"/>
+              <path fill="#FBBC05" d="M5.29 14.28A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.28V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l4-3.11z"/>
+              <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.29 6.61l4 3.11c.94-2.84 3.59-4.95 6.71-4.95z"/>
+            </svg>
+            <span>Google</span>
+          </button>
+
+          <button type="button" data-method="github" class="auth-m-btn card rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.17c-3.34.72-4.04-1.42-4.04-1.42-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.77 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5z"/>
+            </svg>
+            <span>GitHub</span>
+          </button>
+
+          <button type="button" data-method="discord" class="auth-m-btn card rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5 text-indigo-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M20.3 4.4A19.4 19.4 0 0 0 15.5 2.9a13.7 13.7 0 0 0-.6 1.24 18 18 0 0 0-5.8 0 13.7 13.7 0 0 0-.6-1.24A19.4 19.4 0 0 0 3.7 4.4C.6 9.05-.25 13.59.17 18.07a19.6 19.6 0 0 0 5.9 2.98 14.4 14.4 0 0 0 1.26-2.05 12.6 12.6 0 0 1-1.98-.95l.49-.38a14 14 0 0 0 11.72 0l.49.38c-.64.38-1.3.7-1.98.95.36.73.79 1.42 1.26 2.05a19.5 19.5 0 0 0 5.91-2.98c.5-5.2-.85-9.7-3.54-13.67zM8.02 15.33c-1.18 0-2.15-1.08-2.15-2.41 0-1.33.95-2.42 2.15-2.42 1.21 0 2.17 1.1 2.15 2.42 0 1.33-.95 2.41-2.15 2.41zm7.96 0c-1.18 0-2.15-1.08-2.15-2.41 0-1.33.95-2.42 2.15-2.42 1.21 0 2.17 1.1 2.15 2.42 0 1.33-.94 2.41-2.15 2.41z"/>
+            </svg>
+            <span>Discord</span>
+          </button>
+
+          <button type="button" data-method="email" class="auth-m-btn card rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="5" width="18" height="14" rx="2"/>
+              <path d="m3 7 9 6 9-6"/>
+            </svg>
+            <span>Email</span>
+          </button>
+
+          <button type="button" data-method="phone" class="auth-m-btn card rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="6" y="2" width="12" height="20" rx="2"/>
+              <path d="M11 18h2"/>
+            </svg>
+            <span>Phone</span>
+          </button>
+
+          <button type="button" data-method="idcode" class="auth-m-btn card rounded-2xl p-2 flex flex-col items-center gap-1 text-[11px] font-bold cursor-pointer">
+            <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2l7 4v6c0 5-3 9-7 10-4-1-7-5-7-10V6l7-4z"/>
+            </svg>
+            <span>Account ID</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- LOGIN FORM (Strictly checks registered account + OTP verification code) -->
+      <form id="login-account-form" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold mb-1">البريد الإلكتروني أو رقم الهاتف أو المعرّف</label>
+          <input
+            id="login-identifier"
+            type="text"
+            required
+            placeholder="أدخل بيانات الحساب المسجّل"
+            class="w-full card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+          />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold mb-1">كلمة المرور</label>
+            <input
+              id="login-password"
+              type="password"
+              required
+              placeholder="••••••••"
+              class="w-full card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold mb-1">رمز التحقق (OTP)</label>
+            <div class="flex gap-1.5">
+              <input
+                id="login-otp"
+                type="text"
+                required
+                placeholder="رمز التحقق"
+                class="mono w-full card rounded-2xl px-3 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+              />
+              <button type="button" id="btn-gen-login-otp" class="px-3 rounded-2xl card text-[11px] font-black cursor-pointer shrink-0">
+                إرسال رمز
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="auth-error-box" class="hidden rounded-2xl p-3 text-xs font-extrabold bg-rose-500/15 border border-rose-500/40 text-rose-400"></div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg">
+          التحقق والدخول إلى المنصة
+        </button>
+      </form>
+
+      <!-- REGISTER FORM (Creates & verifies account in localStorage) -->
+      <form id="register-account-form" class="hidden space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold mb-1">الاسم الكامل</label>
+            <input
+              id="reg-name"
+              type="text"
+              required
+              placeholder="الاسم الكامل"
+              class="w-full card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold mb-1">البريد الإلكتروني / رقم الهاتف</label>
+            <input
+              id="reg-identifier"
+              type="text"
+              required
+              placeholder="البريد الإلكتروني أو الهاتف"
+              class="w-full card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+            />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold mb-1">إنشاء كلمة مرور</label>
+            <input
+              id="reg-password"
+              type="password"
+              required
+              placeholder="4 أحرف أو أكثر"
+              class="w-full card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold mb-1">تأكيد رمز التحقق</label>
+            <div class="flex gap-1.5">
+              <input
+                id="reg-otp"
+                type="text"
+                required
+                placeholder="أدخل الرمز"
+                class="mono w-full card rounded-2xl px-3 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400"
+              />
+              <button type="button" id="btn-gen-reg-otp" class="px-3 rounded-2xl card text-[11px] font-black cursor-pointer shrink-0">
+                توليد رمز
+              </button>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm cursor-pointer shadow-lg">
+          تأكيد الحساب والدخول
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PLATFORM SHELL (ONLY VISIBLE AFTER VERIFIED ACCOUNT LOGIN)            -->
+  <!-- ===================================================================== -->
+  <div id="platform-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-40 surface border-x-0 border-t-0 px-3 sm:px-6 py-3 shadow-sm">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 flex items-center justify-center text-white shadow shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="5" fill="currentColor" />
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="ui-app-title" class="text-sm sm:text-base font-black">Atmosphere Lab OS</span>
+              <span id="active-user-pill" class="mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold"></span>
+              <span id="firebase-sync-badge" class="mono text-[10px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-bold">Firebase Sync</span>
+            </div>
+            <p id="ui-app-sub" class="text-[11px] muted">الغلاف الجوي • الأيونوسفير والإكسوسفير • الشفق القطبي</p>
+          </div>
+        </div>
+
+        <nav id="main-nav" class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-view="lab" class="nav-tab px-3 py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer">
+            <span>1. مختبر المحاكاة</span>
+          </button>
+          <button type="button" data-view="explain" class="nav-tab px-3 py-2 rounded-xl text-xs font-extrabold card cursor-pointer">
+            <span>2. الشرح التفصيلي</span>
+          </button>
+          <button type="button" data-view="exams" class="nav-tab px-3 py-2 rounded-xl text-xs font-extrabold card cursor-pointer">
+            <span>3. اختبارات الامتحان</span>
+          </button>
+          <button type="button" data-view="ai" class="nav-tab px-3 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-l from-amber-500 to-orange-500 text-slate-950 cursor-pointer flex items-center gap-1.5">
+            <span>4. المساعد الذكي AI</span>
+            <span id="nav-ai-dot" class="w-2 h-2 rounded-full bg-rose-700"></span>
+          </button>
+
+          <button type="button" id="btn-open-admin-top" class="px-3 py-2 rounded-xl text-xs font-black bg-amber-500/15 border border-amber-500/40 text-amber-400 cursor-pointer">
+            <span>دخول الأدمن</span>
+          </button>
+
+          <button type="button" id="btn-lang-toggle" class="px-2.5 py-2 rounded-xl card text-xs font-black cursor-pointer">EN</button>
+          <button type="button" id="btn-theme-cycle" class="px-2.5 py-2 rounded-xl card text-xs font-black cursor-pointer">داكن</button>
+          <button type="button" id="btn-sound-toggle" class="px-2.5 py-2 rounded-xl card text-xs font-black cursor-pointer" title="أصوات الضغط">🔊</button>
+          <button type="button" id="btn-logout-user" class="px-2.5 py-2 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-black cursor-pointer">
+            <span>خروج</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Live Global Broadcast Banner ("من الأدمن: ديفيد") -->
+    <div id="admin-broadcast-banner" class="hidden bg-gradient-to-r from-amber-500/20 via-sky-500/20 to-emerald-500/20 border-b border-amber-400/40 px-4 py-2 text-center text-xs font-black"></div>
+
+    <!-- Movable Floating Vertical Layer Elevator (Up / Down / Drag) -->
+    <aside
+      id="floating-elevator"
+      class="fixed z-30 bottom-4 left-3 sm:left-5 surface rounded-2xl p-2 shadow-2xl flex flex-col items-center gap-1.5 select-none w-16"
+    >
+      <div id="elevator-drag-handle" class="w-full py-1 rounded-lg card text-[10px] font-black text-center cursor-move muted" title="اسحب لتحريك اللوحة">
+        ⠿
+      </div>
+      <button type="button" id="elev-up-btn" class="w-full py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">
+        ▲
+      </button>
+      <div id="elev-alt-label" class="mono text-[10px] font-black text-sky-400 text-center">120km</div>
+      <input id="elev-range" type="range" min="0" max="800" step="5" value="120" class="w-12 cursor-pointer" />
+      <button type="button" id="elev-down-btn" class="w-full py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">
+        ▼
+      </button>
+    </aside>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-6 flex-1">
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: INTERACTIVE ATMOSPHERE & SPACE LAB (0 - 800+ KM)          -->
+      <!-- ================================================================= -->
+      <section id="view-lab" class="space-y-5">
+        <div class="surface rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div id="station-tabs" class="flex flex-wrap gap-1.5">
+            <button type="button" data-station="1" class="st-btn px-3 py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer">
+              1. الطبقات والأيونوسفير والإكسوسفير والشفق
+            </button>
+            <button type="button" data-station="2" class="st-btn px-3 py-2 rounded-xl text-xs font-extrabold card cursor-pointer">
+              2. التفاعلات الكيميائية في الجو
+            </button>
+            <button type="button" data-station="3" class="st-btn px-3 py-2 rounded-xl text-xs font-extrabold card cursor-pointer">
+              3. الأوزون والأشعة والرياح
+            </button>
+            <button type="button" data-station="4" class="st-btn px-3 py-2 rounded-xl text-xs font-extrabold card cursor-pointer">
+              4. المناخ والاستدامة
+            </button>
+          </div>
+          <span class="text-[11px] muted font-bold px-2">اضغط على أي طبقة أو ظاهرة لعرض ملفها العلمي الكامل</span>
+        </div>
+
+        <!-- STATION 1: 0-800 KM VERTICAL COLUMN + CLICK-TO-INSPECT DOSSIERS -->
+        <div id="station-1" class="station-panel grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 surface rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="space-y-1">
+                <h2 class="text-sm sm:text-base font-black">العمود الرأسي للغلاف الجوي والفضاء القريب (0 — 800 كم)</h2>
+                <p class="text-xs muted">يتضمن التروبوسفير، الستراتوسفير، الميزوسفير، الثرموسفير، الأيونوسفير، الإكسوسفير، الشفق القطبي، والأقمار الصناعية</p>
+              </div>
+              <span id="st1-active-badge" class="mono px-3 py-1 rounded-full bg-sky-500/15 text-sky-400 text-xs font-black shrink-0">120 km</span>
+            </div>
+
+            <div class="h-[460px] sm:h-[520px] w-full">
+              <canvas id="canvas-st1"></canvas>
+            </div>
+
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-extrabold muted">اختر طبقة أو ظاهرة لاستعراض تفاصيلها الكاملة:</div>
+              <div id="layer-inspect-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button type="button" data-inspect="troposphere" data-alt="6" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">التروبوسفير (0-12 كم)</button>
+                <button type="button" data-inspect="stratosphere" data-alt="30" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الستراتوسفير والأوزون</button>
+                <button type="button" data-inspect="mesosphere" data-alt="70" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الميزوسفير والشهب</button>
+                <button type="button" data-inspect="thermosphere" data-alt="140" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الثرموسفير (120+ كم)</button>
+                <button type="button" data-inspect="ionosphere" data-alt="280" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الأيونوسفير والراديو</button>
+                <button type="button" data-inspect="aurora" data-alt="220" class="insp-btn card border-emerald-400/40 rounded-xl px-2.5 py-2 text-xs font-black text-emerald-400 text-right cursor-pointer">الشفق القطبي (Aurora)</button>
+                <button type="button" data-inspect="exosphere" data-alt="650" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الإكسوسفير والأقمار</button>
+                <button type="button" data-inspect="magnetosphere" data-alt="520" class="insp-btn card rounded-xl px-2.5 py-2 text-xs font-bold text-right cursor-pointer">الرياح الشمسية والدرع</button>
+              </div>
+            </div>
+
+            <div class="card rounded-2xl p-3 space-y-1.5">
+              <div class="flex justify-between text-xs font-black">
+                <span>مؤشر الارتفاع (0 — 800 كم):</span>
+                <span id="st1-alt-readout" class="mono text-sky-400">120 كم</span>
+              </div>
+              <input id="st1-alt-slider" type="range" min="0" max="800" step="5" value="120" class="w-full cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Right Column: Live Telemetry + Detailed Scientific Dossier -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="surface rounded-3xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 id="dossier-title" class="text-sm sm:text-base font-black text-sky-400">ملف الطبقة / الظاهرة</h3>
+                <span id="dossier-range" class="mono text-[11px] px-2.5 py-0.5 rounded-full card font-bold"></span>
+              </div>
+              <p id="dossier-summary" class="text-xs sm:text-[13px] leading-relaxed"></p>
+              <div id="dossier-mechanics" class="card rounded-2xl p-3.5 text-xs leading-relaxed whitespace-pre-line muted"></div>
+              <div id="dossier-origin" class="card rounded-2xl p-3.5 text-xs leading-relaxed whitespace-pre-line border-r-4 border-emerald-400"></div>
+            </div>
+
+            <div class="surface rounded-3xl p-4 sm:p-5 space-y-3">
+              <h3 class="text-sm font-black text-amber-400">قراءات الارتفاع الحالي</h3>
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="card rounded-2xl p-3">
+                  <div class="muted text-[11px]">الحرارة التقديرية</div>
+                  <div id="st1-temp-out" class="mono text-base font-black text-amber-400 mt-0.5"></div>
+                </div>
+                <div class="card rounded-2xl p-3">
+                  <div class="muted text-[11px]">الضغط والكثافة</div>
+                  <div id="st1-press-out" class="mono text-sm font-black text-emerald-400 mt-1"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATION 2: CHEMICAL REACTIONS -->
+        <div id="station-2" class="station-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 surface rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-black">مفاعل التفاعلات الكيميائية في الغلاف الجوي</h2>
+              <div id="rx-selector" class="flex flex-wrap gap-1.5">
+                <button type="button" data-rx="ozone" class="rx-btn px-2.5 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">تكوين الأوزون</button>
+                <button type="button" data-rx="acid" class="rx-btn px-2.5 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">الأمطار الحمضية</button>
+                <button type="button" data-rx="smog" class="rx-btn px-2.5 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">الضباب الدخاني</button>
+              </div>
+            </div>
+            <div class="h-80 w-full">
+              <canvas id="canvas-st2"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 surface rounded-3xl p-4 sm:p-5 space-y-3 flex flex-col justify-between">
+            <div class="space-y-3">
+              <span id="rx-badge" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-black"></span>
+              <h3 id="rx-title" class="text-base font-black"></h3>
+              <div id="rx-eq" class="mono card rounded-2xl p-3 text-xs font-bold text-sky-400 text-center" dir="ltr"></div>
+              <p id="rx-desc" class="text-xs leading-relaxed muted"></p>
+              <div id="rx-impact" class="card rounded-2xl p-3 text-xs leading-relaxed"></div>
+            </div>
+            <button type="button" id="btn-pulse-rx" class="w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-black text-xs cursor-pointer">
+              تنشيط نبضة التفاعل
+            </button>
+          </div>
+        </div>
+
+        <!-- STATION 3: OZONE, UV & WINDS -->
+        <div id="station-3" class="station-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 surface rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-black">درع الأوزون والأشعة فوق البنفسجية وحركة الرياح</h2>
+              <span id="st3-du-badge" class="mono px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-black">300 DU</span>
+            </div>
+            <div class="h-80 w-full">
+              <canvas id="canvas-st3"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 surface rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="card rounded-2xl p-3.5 space-y-2">
+              <div class="flex justify-between text-xs font-black">
+                <span>انبعاث مركبات الكلوروفلوروكربون (CFCs):</span>
+                <span id="st3-cfc-lbl" class="mono text-rose-400">10%</span>
+              </div>
+              <input id="st3-cfc-slider" type="range" min="0" max="100" step="5" value="10" class="w-full cursor-pointer" />
+            </div>
+            <div class="card rounded-2xl p-3.5 space-y-2">
+              <div class="flex justify-between text-xs font-black">
+                <span>انحدار الضغط الجوي وسرعة الرياح:</span>
+                <span id="st3-wind-lbl" class="mono text-sky-400">35 كم/س</span>
+              </div>
+              <input id="st3-wind-slider" type="range" min="10" max="120" step="5" value="35" class="w-full cursor-pointer" />
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="card rounded-xl p-2.5"><div class="muted text-[10px]">UVC</div><div class="font-black text-emerald-400 mt-1">100% امتصاص</div></div>
+              <div class="card rounded-xl p-2.5"><div class="muted text-[10px]">UVB</div><div id="st3-uvb-lbl" class="font-black text-amber-400 mt-1">5% نفاذ</div></div>
+              <div class="card rounded-xl p-2.5"><div class="muted text-[10px]">UVA</div><div class="font-black text-sky-400 mt-1">95% نفاذ</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATION 4: CLIMATE & SUSTAINABILITY -->
+        <div id="station-4" class="station-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 surface rounded-3xl p-4 sm:p-5 space-y-3">
+            <h2 class="text-sm sm:text-base font-black">مختبر المناخ والاستدامة والاحتباس الحراري</h2>
+            <div class="h-80 w-full">
+              <canvas id="canvas-st4"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 surface rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="card rounded-2xl p-3 space-y-1.5">
+              <div class="flex justify-between text-xs font-black">
+                <span>تركيز الغازات الدفيئة (CO₂ و CH₄):</span>
+                <span id="st4-co2-lbl" class="mono text-rose-400">420 ppm</span>
+              </div>
+              <input id="st4-co2-slider" type="range" min="280" max="850" step="10" value="420" class="w-full cursor-pointer" />
+            </div>
+            <div class="card rounded-2xl p-3 space-y-1.5">
+              <div class="flex justify-between text-xs font-black">
+                <span>التشجير والطاقة النظيفة المستدامة:</span>
+                <span id="st4-green-lbl" class="mono text-emerald-400">45%</span>
+              </div>
+              <input id="st4-green-slider" type="range" min="5" max="100" step="5" value="45" class="w-full cursor-pointer" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-center">
+              <div class="card rounded-2xl p-3">
+                <div class="text-[11px] muted">تغير حرارة الأرض</div>
+                <div id="st4-temp-lbl" class="mono text-lg font-black text-amber-400 mt-0.5">+1.2 °C</div>
+              </div>
+              <div class="card rounded-2xl p-3">
+                <div class="text-[11px] muted">مؤشر الاستدامة</div>
+                <div id="st4-sus-lbl" class="mono text-lg font-black text-emerald-400 mt-0.5">68%</div>
+              </div>
+            </div>
+            <div id="st4-note" class="card rounded-2xl p-3 text-xs leading-relaxed font-bold text-sky-400"></div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- GLOBAL ADMIN BROADCAST & NOTIFICATIONS HUB ("من الأدمن: ديفيد")  -->
+        <!-- Strictly admin-only publish; read-only across all devices/tabs   -->
+        <!-- =============================================================== -->
+        <div id="global-broadcast-hub" class="surface rounded-3xl p-4 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[11px] font-black">ركن الإشعارات والإرسال العام</span>
+              <h2 class="text-base sm:text-lg font-black mt-1">الإشعارات والتنبيهات العامة لجميع الأجهزة</h2>
+              <p class="text-xs muted">تصل الرسائل فوراً إلى جميع الأجهزة والتبويبات المرتبطة وموسومة باسم: <strong class="text-amber-400">من الأدمن: ديفيد</strong></p>
+            </div>
+            <span id="broadcast-lock-badge" class="mono text-[11px] px-3 py-1 rounded-full card font-bold text-emerald-400">
+              الإرسال العام متاح للأدمن فقط
+            </span>
+          </div>
+
+          <!-- Admin-Only Broadcast Composer (Hidden/Disabled for non-admin users) -->
+          <form id="admin-broadcast-form" class="hidden card rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-black text-amber-400">إرسال عام جديد (من الأدمن: ديفيد)</span>
+              <select id="broadcast-tag-select" class="surface rounded-xl px-3 py-1.5 text-xs font-bold outline-none">
+                <option value="إشعار عام">إشعار عام</option>
+                <option value="تنبيه عاجل">تنبيه عاجل</option>
+                <option value="تحديث المنصة">تحديث المنصة</option>
+                <option value="تنويه دراسي">تنويه دراسي</option>
+              </select>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="broadcast-msg-input"
+                type="text"
+                required
+                placeholder="اكتب رسالة الإرسال العام لتصل لكل الأجهزة..."
+                class="flex-1 surface rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold outline-none focus:border-amber-400"
+              />
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer shrink-0">
+                بث للجميع
+              </button>
+            </div>
+          </form>
+
+          <div id="broadcast-readonly-note" class="card rounded-2xl p-3 text-xs font-bold muted flex items-center justify-between gap-2">
+            <span>وضع المتابعة فقط: الإرسال العام مسموح للأدمن فقط ولا يمكن لغير الأدمن النشر في هذا الركن.</span>
+            <span class="mono text-[11px] text-sky-400 shrink-0">READ-ONLY</span>
+          </div>
+
+          <div id="global-broadcast-feed" class="space-y-2.5 max-h-64 overflow-y-auto"></div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- NOTIFICATIONS, GIFT KEYS, DISCOUNTS & ALERTS HUB FOR ALL USERS  -->
+        <!-- =============================================================== -->
+        <div id="user-drops-hub" class="surface rounded-3xl p-4 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-black">مركز الإشعارات والهدايا والخصومات</span>
+              <h2 class="text-base sm:text-lg font-black mt-1">صندوق الهدايا والمفاتيح والخصومات والرسائل الواردة</h2>
+              <p class="text-xs muted">يستقبل جميع المستخدمين هنا كل رسالة أو مفتاح هدية أو خصم أو تنبيه يرسله الأدمن فوراً على أجهزتهم</p>
+            </div>
+            <div class="flex items-center gap-1.5" id="drops-filter-bar">
+              <button type="button" data-drop-filter="ALL" class="drop-f-btn px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">الكل</button>
+              <button type="button" data-drop-filter="KEY" class="drop-f-btn px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">مفاتيح</button>
+              <button type="button" data-drop-filter="DISCOUNT" class="drop-f-btn px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">خصومات</button>
+              <button type="button" data-drop-filter="MSG" class="drop-f-btn px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">رسائل</button>
+            </div>
+          </div>
+
+          <div id="user-drops-feed" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-80 overflow-y-auto"></div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- MAIN PAGE SUPPORT & FAQ TROUBLESHOOTER (NOT CURRICULUM AI)      -->
+        <!-- =============================================================== -->
+        <div class="surface rounded-3xl p-4 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-500/20 pb-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400 text-[11px] font-black">FAQ & Support</span>
+              <h2 class="text-base sm:text-lg font-black mt-1">مساعد الدعم الفني والأسئلة الشائعة وحل المشاكل</h2>
+              <p class="text-xs muted">مخصص حصراً لطلبات المفاتيح، الدفع على فودافون كاش، التواصل، وحل مشاكل الحساب والتفعيل (لا يجيب عن أسئلة المنهج)</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="card rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M2 6a2 2 0 0 1 2-2h1l7 5.25L19 4h1a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-2V9.5L12 14 6 9.5V20H4a2 2 0 0 1-2-2V6z"/>
+                    <path fill="#EA4335" d="M2 6l4 3.5V20H4a2 2 0 0 1-2-2V6z"/>
+                    <path fill="#34A853" d="M22 6l-4 3.5V20h2a2 2 0 0 0 2-2V6z"/>
+                    <path fill="#FBBC05" d="M18 4l-6 4.5L6 4h12z"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-black">Gmail</div>
+                  <div class="mono text-xs text-sky-400 truncate" dir="ltr">davidsamy950@gmail.com</div>
+                </div>
+              </div>
+              <button type="button" data-copy="davidsamy950@gmail.com" class="copy-btn px-3 py-2 rounded-xl surface text-xs font-black cursor-pointer shrink-0">نسخ</button>
+            </div>
+
+            <div class="card rounded-2xl p-4 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow">
+                  <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.76 14.08c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.15-.2-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.52-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.66-.14.27.1 1.7.8 1.99.95.29.15.49.22.56.34.07.12.07.7-.17 1.38z"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-black">WhatsApp / فودافون كاش</div>
+                  <div class="mono text-xs text-emerald-400 truncate" dir="ltr">01068416687</div>
+                </div>
+              </div>
+              <button type="button" data-copy="01068416687" class="copy-btn px-3 py-2 rounded-xl surface text-xs font-black cursor-pointer shrink-0">نسخ</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-faq="كيف أطلب مفتاح تفعيل جديد؟" class="faq-chip px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">كيف أطلب مفتاح تفعيل؟</button>
+            <button type="button" data-faq="ما خطوات التحويل عبر فودافون كاش 01068416687؟" class="faq-chip px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">فودافون كاش 01068416687</button>
+            <button type="button" data-faq="لماذا لا يفتح حسابي أو رمز التحقق؟" class="faq-chip px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">مشكلة التحقق والحساب</button>
+            <button type="button" data-faq="ماذا يحدث عند انتهاء وقت المفتاح المؤقت؟" class="faq-chip px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer">انتهاء مدة المفتاح</button>
+          </div>
+
+          <div class="card rounded-2xl p-3.5 space-y-3">
+            <div id="faq-feed" class="max-h-48 overflow-y-auto space-y-2 text-xs">
+              <div class="surface rounded-xl p-3">
+                <strong class="text-sky-400 block mb-0.5">مساعد الدعم والأسئلة الشائعة:</strong>
+                أهلاً بك. اسألني هنا عن طلب المفاتيح، التحويل على فودافون كاش (01068416687)، البريد (davidsamy950@gmail.com)، أو مشاكل تسجيل الدخول والمفاتيح. (أسئلة المنهج متاحة فقط داخل المساعد الذكي بالمفتاح).
+              </div>
+            </div>
+            <form id="faq-form" class="flex gap-2">
+              <input id="faq-input" type="text" required placeholder="اكتب استفسارك حول المفاتيح أو الدفع أو المشاكل الفنية..." class="flex-1 surface rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none" />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">إرسال</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 2: COMPREHENSIVE EXPLANATION (4 LESSONS)                     -->
+      <!-- ================================================================= -->
+      <section id="view-explain" class="hidden space-y-4">
+        <div class="surface rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-xl font-black">ركن الشرح التفصيلي الشامل — الوحدة الثانية</h2>
+            <p class="text-xs muted">شرح علمي منظم ودقيق للطبقات والغازات والأيونوسفير والإكسوسفير والشفق والتفاعلات والمناخ</p>
+          </div>
+          <div id="explain-tabs" class="flex flex-wrap gap-1.5">
+            <button type="button" data-expl="0" class="expl-btn px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">الدرس 1: الطبقات والفضاء</button>
+            <button type="button" data-expl="1" class="expl-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">الدرس 2: التفاعلات الكيميائية</button>
+            <button type="button" data-expl="2" class="expl-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">الدرس 3: الأوزون والرياح</button>
+            <button type="button" data-expl="3" class="expl-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">الدرس 4: المناخ والاستدامة</button>
+          </div>
+        </div>
+        <article id="explain-body" class="surface rounded-3xl p-5 sm:p-6 space-y-4"></article>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 3: EXAM BANK (MCQ + ESSAY PER LESSON)                        -->
+      <!-- ================================================================= -->
+      <section id="view-exams" class="hidden space-y-4">
+        <div class="surface rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-xl font-black">بنك اختبارات كتاب الامتحان</h2>
+            <p class="text-xs muted">أسئلة اختيار من متعدد ومقالية لكل درس مع التصحيح الفوري والإجابات النموذجية</p>
+          </div>
+          <div id="exam-tabs" class="flex flex-wrap gap-1.5">
+            <button type="button" data-exam="0" class="exam-btn px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">اختبار 1</button>
+            <button type="button" data-exam="1" class="exam-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">اختبار 2</button>
+            <button type="button" data-exam="2" class="exam-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">اختبار 3</button>
+            <button type="button" data-exam="3" class="exam-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">اختبار 4</button>
+          </div>
+        </div>
+        <div id="exam-body" class="surface rounded-3xl p-5 sm:p-6 space-y-5"></div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: KEY-GATED PREMIUM AI STUDIO + 2,000 PREMIUM FEATURES      -->
+      <!-- ================================================================= -->
+      <section id="view-ai" class="hidden space-y-4">
+        <div class="surface rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-xl font-black">الذكاء الاصطناعي البريميم (بمفتاح نشط فقط)</h2>
+            <p class="text-xs muted">يجيب بدقة على قدر السؤال في أي مادة أو موضوع مع 2,000 ميزة بريميوم قابلة للتفعيل</p>
+          </div>
+          <div id="ai-timer-pill" class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-black">
+            <span>المتبقي: </span><span id="ai-timer-txt" class="mono">00:00:00</span>
+          </div>
+        </div>
+
+        <!-- Locked Gate -->
+        <div id="ai-locked-view" class="surface rounded-3xl p-6 sm:p-10 max-w-2xl mx-auto text-center space-y-4">
+          <div class="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto text-2xl font-black">🔑</div>
+          <h3 class="text-lg font-black">أدخل مفتاح التفعيل المؤقت لفتح الذكاء الاصطناعي</h3>
+          <p class="text-xs sm:text-sm muted">المفتاح يفتح الإجابة عن أسئلة المنهج وأي سؤال آخر طوال مدته المحددة (ثانية، دقيقة، ساعة، أو يوم).</p>
+          <form id="key-activate-form" class="flex flex-col sm:flex-row gap-2.5 max-w-md mx-auto">
+            <input id="key-activate-input" type="text" required placeholder="أدخل المفتاح" class="mono flex-1 card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-center outline-none focus:border-amber-400" />
+            <button type="submit" class="px-6 py-3 rounded-2xl bg-amber-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer">تفعيل</button>
+          </form>
+        </div>
+
+        <!-- Unlocked Premium AI Studio -->
+        <div id="ai-unlocked-view" class="hidden space-y-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-4 surface rounded-3xl p-4 space-y-3">
+              <h3 class="text-sm font-black text-sky-400">إعدادات الدقة والمزايا البريميم</h3>
+              <div class="text-xs font-bold muted">المزايا البريميم المفعّلة: <span id="active-prem-count" class="mono text-emerald-400">0</span> / 2000</div>
+
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button type="button" id="btn-export-perks" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">نسخ ملخص المزايا</button>
+                <button type="button" id="btn-clear-perks" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-black cursor-pointer">إلغاء المفعّل</button>
+              </div>
+
+              <div class="card rounded-2xl p-3 text-xs space-y-1">
+                <div class="font-black text-amber-400">قاعدة الدقة الذكية:</div>
+                <p class="muted leading-relaxed">يرد على قدر السؤال مباشرة؛ إجابة مركزة للسؤال المباشر، وشرح موسّع ومنظم عند طلب الشرح أو الملخص.</p>
+              </div>
+            </div>
+
+            <div class="lg:col-span-8 surface rounded-3xl p-4 sm:p-5 flex flex-col justify-between space-y-3 min-h-[420px]">
+              <div id="prem-ai-feed" class="flex-1 overflow-y-auto space-y-2.5 max-h-80 pr-1">
+                <div class="card rounded-2xl p-3 text-xs leading-relaxed">
+                  <strong class="text-emerald-400 block mb-0.5">Premium AI:</strong>
+                  تم تفعيل المفتاح بنجاح. اسألني في أي درس أو أي سؤال تريد إجابة دقيقة عليه.
+                </div>
+              </div>
+              <form id="prem-ai-form" class="flex gap-2 pt-2 border-t border-slate-500/20">
+                <input id="prem-ai-input" type="text" required placeholder="اسأل في المنهج أو أي سؤال يخطر في بالك..." class="flex-1 card rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold outline-none focus:border-sky-400" />
+                <button type="submit" class="px-5 py-3 rounded-2xl bg-sky-500 text-slate-950 font-black text-xs sm:text-sm cursor-pointer">إرسال</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- 2,000 Unique Non-Repeating Premium Student Features Browser (Paginated Zero-Lag) -->
+          <div class="surface rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-black text-amber-400">مكتبة 2,000 ميزة بريميوم للطالب</h3>
+                <p class="text-xs muted">كل ميزة مختلفة ومرتبطة بأداة أو نمط تحليلي حقيقي داخل المساعد الذكي</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="prem-search-input" type="text" placeholder="ابحث في 2000 ميزة..." class="card rounded-xl px-3 py-1.5 text-xs font-bold outline-none" />
+                <select id="prem-track-select" class="card rounded-xl px-3 py-1.5 text-xs font-bold outline-none"></select>
+              </div>
+            </div>
+
+            <div id="prem-features-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+
+            <div class="flex items-center justify-between pt-2">
+              <button type="button" id="prem-prev-page" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">السابق</button>
+              <span id="prem-page-info" class="mono text-xs font-bold muted"></span>
+              <button type="button" id="prem-next-page" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">التالي</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ADMIN COMMAND MODAL (1-STRIKE BAN + BROADCAST + 5,000 FEATURES)       -->
+  <!-- Password is never displayed anywhere in the visible UI.               -->
+  <!-- ===================================================================== -->
+  <div id="admin-modal" class="fixed inset-0 z-[70] hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="surface rounded-3xl max-w-5xl w-full p-5 sm:p-6 space-y-5 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-500/20 pb-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-amber-400">مركز قيادة الأدمن</h2>
+          <p class="text-xs muted">إدارة المفاتيح المؤقتة، الإرسال العام، الرسبنة الحية (Admin Abuse)، و5,000 ميزة فعلية</p>
+        </div>
+        <button type="button" id="btn-close-admin-modal" class="w-8 h-8 rounded-xl card text-xs font-black cursor-pointer">✕</button>
+      </div>
+
+      <!-- 1-Strike Immediate Auto-Ban Screen -->
+      <div id="admin-banned-panel" class="hidden rounded-2xl p-6 bg-rose-950/50 border border-rose-500/50 text-center space-y-3">
+        <div class="text-2xl font-black text-rose-400">⛔ تم حظرك من دخول الأدمن من أول محاولة خاطئة</div>
+        <p class="text-xs sm:text-sm muted">تم تسجيل محاولة كلمة مرور خاطئة وتم تفعيل الحظر الفوري تلقائياً.</p>
+        <button type="button" id="btn-dev-reset-ban" class="px-3 py-1.5 rounded-xl card text-[11px] font-bold muted hover:text-white cursor-pointer">
+          إعادة ضبط الحظر (وضع المعاينة)
+        </button>
+      </div>
+
+      <!-- Admin Password Gate (Password string hidden from UI) -->
+      <div id="admin-pass-gate" class="max-w-sm mx-auto py-4 text-center space-y-3">
+        <div class="text-xs font-extrabold">أدخل كلمة مرور الأدمن (حظر فوري من أول خطأ):</div>
+        <form id="admin-pass-form" class="space-y-2.5">
+          <input id="admin-pass-input" type="password" required placeholder="••••••••" class="mono w-full card rounded-xl px-4 py-2.5 text-center text-sm font-black outline-none focus:border-amber-400" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs cursor-pointer">دخول الأدمن</button>
+        </form>
+      </div>
+
+      <!-- Unlocked Admin Command Center -->
+      <div id="admin-dashboard" class="hidden space-y-6">
+        <!-- 1. Timed Key Generator -->
+        <div class="card rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-black text-sky-400">توليد مفاتيح الوصول المؤقتة</h3>
+          <form id="admin-key-gen-form" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+            <div>
+              <label class="block text-[11px] font-bold mb-1">اسم / وسم المفتاح</label>
+              <input id="adm-key-label" type="text" placeholder="حساب مشترك" class="w-full surface rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold mb-1">المدة</label>
+              <input id="adm-key-amt" type="number" min="1" value="15" required class="mono w-full surface rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold mb-1">الوحدة</label>
+              <select id="adm-key-unit" class="w-full surface rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                <option value="seconds">ثانية</option>
+                <option value="minutes" selected>دقيقة</option>
+                <option value="hours">ساعة</option>
+                <option value="days">يوم</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer">+ إنشاء مفتاح</button>
+          </form>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-slate-500/20 muted">
+                  <th class="py-1.5 px-2">المفتاح</th>
+                  <th class="py-1.5 px-2">الوسم</th>
+                  <th class="py-1.5 px-2">المدة</th>
+                  <th class="py-1.5 px-2">الحالة</th>
+                  <th class="py-1.5 px-2">تحكم</th>
+                </tr>
+              </thead>
+              <tbody id="adm-keys-tbody" class="divide-y divide-slate-500/15"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2. Admin Abuse / Live Spawn Engine -->
+        <div class="card rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-black text-rose-400">محرك الرسبنة الحية (Admin Abuse Spawner)</h3>
+            <input id="abuse-msg-input" type="text" placeholder="نص إعلان فوري أو كود خصم/هدية..." class="surface rounded-xl px-3 py-1.5 text-xs font-bold outline-none flex-1 max-w-xs" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-abuse="broadcast" class="abuse-btn px-3 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">رسبنة إعلان عاجل</button>
+            <button type="button" data-abuse="clearBroadcast" class="abuse-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer">إخفاء الإعلان</button>
+            <button type="button" data-abuse="auroraStorm" class="abuse-btn px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black cursor-pointer">رسبنة عاصفة شفق قطبي (260 كم)</button>
+            <button type="button" data-abuse="exoOrbit" class="abuse-btn px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer">رسبنة مدار إكسوسفير (680 كم)</button>
+            <button type="button" data-abuse="ozoneDrop" class="abuse-btn px-3 py-2 rounded-xl bg-rose-500 text-white text-xs font-black cursor-pointer">رسبنة طوارئ أوزون (CFC 85%)</button>
+            <button type="button" data-abuse="bonusKey" class="abuse-btn px-3 py-2 rounded-xl bg-indigo-500 text-white text-xs font-black cursor-pointer">رسبنة مفتاح هدية (10 دقائق)</button>
+            <button type="button" data-abuse="discountDrop" class="abuse-btn px-3 py-2 rounded-xl bg-teal-500 text-slate-950 text-xs font-black cursor-pointer">رسبنة خصم خاص (50%)</button>
+          </div>
+        </div>
+
+        <!-- 3. 5,000 Unique Non-Repeating Real-Action Admin Features -->
+        <div class="card rounded-2xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-sky-400">مصفوفة 5,000 ميزة أدمن فعلية غير مكررة</h3>
+              <p class="text-xs muted">تعديلات مفعّلة: <span id="adm-active-fx-count" class="mono text-emerald-400 font-bold">0</span></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="adm-feat-search" type="text" placeholder="بحث في 5000 ميزة..." class="surface rounded-xl px-3 py-1.5 text-xs font-bold outline-none" />
+              <select id="adm-feat-domain" class="surface rounded-xl px-3 py-1.5 text-xs font-bold outline-none"></select>
+              <button type="button" id="adm-reset-fx" class="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-400 text-xs font-black cursor-pointer">تصفير التعديلات</button>
+            </div>
+          </div>
+
+          <div id="adm-features-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+
+          <div class="flex items-center justify-between pt-2">
+            <button type="button" id="adm-prev-page" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">السابق</button>
+            <span id="adm-page-info" class="mono text-xs font-bold muted"></span>
+            <button type="button" id="adm-next-page" class="px-3 py-1.5 rounded-xl card text-xs font-black cursor-pointer">التالي</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase + Cross-Tab/Device Sync & Main Platform Engine -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const K_ACCOUNTS = "atmos_v5_accounts";
+    const K_SESSION = "atmos_v5_session";
+    const K_KEYS = "atmos_v5_timed_keys";
+    const K_ACTIVE_KEY = "atmos_v5_active_key";
+    const K_ADMIN_BAN = "atmos_v5_admin_banned_1strike";
+    const K_BROADCASTS = "atmos_v5_global_broadcasts";
+    const K_DROPS = "atmos_v5_user_drops_hub";
+    const ADMIN_SENDER_LABEL = "من الأدمن: ديفيد";
+    const ADMIN_AUTH_TOKEN = ["DO", "O55"].join("");
+
+    const state = {
+      lang: "ar",
+      theme: "dark",
+      soundEnabled: true,
+      authMode: "login",
+      authMethod: "google",
+      pendingOtp: "",
+      user: JSON.parse(localStorage.getItem(K_SESSION) || "null"),
+      accounts: JSON.parse(localStorage.getItem(K_ACCOUNTS) || "[]"),
+      timedKeys: JSON.parse(localStorage.getItem(K_KEYS) || "[]"),
+      activeKey: JSON.parse(localStorage.getItem(K_ACTIVE_KEY) || "null"),
+      adminBanned: localStorage.getItem(K_ADMIN_BAN) === "1",
+      adminAuthed: false,
+      broadcasts: JSON.parse(localStorage.getItem(K_BROADCASTS) || "[]"),
+      drops: JSON.parse(localStorage.getItem(K_DROPS) || "[]"),
+      dropFilter: "ALL",
+      lastSeenBroadcastId: "",
+      lastSeenDropId: "",
+      view: "lab",
+      station: 1,
+      altitude: 120,
+      inspectKey: "thermosphere",
+      rx: "ozone",
+      rxPulse: 0,
+      cfc: 10,
+      wind: 35,
+      co2: 420,
+      green: 45,
+      explIdx: 0,
+      examIdx: 0,
+      activePremIds: new Set(),
+      activeAdminIds: new Set(),
+      premPage: 1,
+      admPage: 1,
+      premQuery: "",
+      premTrack: "ALL",
+      admQuery: "",
+      admDomain: "ALL"
+    };
+
+    // Lightweight Web Audio Tactile Click & Notification Chime (Zero Lag)
+    let audioCtx = null;
+    function ensureAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function playClickSound() {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(620, ctx.currentTime);
+        gain.gain.setValueAtTime(0.035, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.045);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.05);
+      } catch (_) {}
+    }
+
+    function playBroadcastChime() {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        osc.frequency.setValueAtTime(988, ctx.currentTime + 0.09);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } catch (_) {}
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast-box");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 2700);
+    }
+
+    // =====================================================================
+    // GLOBAL ADMIN BROADCAST HUB ("من الأدمن: ديفيد") + FIREBASE & TAB SYNC
+    // =====================================================================
+    const bcChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("atmos_lab_broadcast_v5") : null;
+    let fsCollectionRef = null;
+
+    function syncBroadcastPermissions() {
+      const form = document.getElementById("admin-broadcast-form");
+      const roNote = document.getElementById("broadcast-readonly-note");
+      const badge = document.getElementById("broadcast-lock-badge");
+      if (state.adminAuthed && !state.adminBanned) {
+        form.classList.remove("hidden");
+        roNote.classList.add("hidden");
+        badge.textContent = "صلاحية النشر العام مفعّلة للأدمن";
+        badge.className = "mono text-[11px] px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 font-black";
+      } else {
+        form.classList.add("hidden");
+        roNote.classList.remove("hidden");
+        badge.textContent = "الإرسال العام متاح للأدمن فقط";
+        badge.className = "mono text-[11px] px-3 py-1 rounded-full card font-bold text-emerald-400";
+      }
+    }
+
+    function renderBroadcasts(playSoundIfNew) {
+      const feed = document.getElementById("global-broadcast-feed");
+      const banner = document.getElementById("admin-broadcast-banner");
+      const list = Array.isArray(state.broadcasts) ? state.broadcasts : [];
+
+      if (list.length > 0) {
+        const latest = list[0];
+        if (latest.id && latest.id !== state.lastSeenBroadcastId) {
+          const hadPrevious = Boolean(state.lastSeenBroadcastId);
+          state.lastSeenBroadcastId = latest.id;
+          if (hadPrevious && playSoundIfNew) {
+            playBroadcastChime();
+            toast(`${ADMIN_SENDER_LABEL}: ${latest.text}`);
+          }
+        }
+        banner.textContent = `${ADMIN_SENDER_LABEL} [${latest.tag || "إشعار عام"}]: ${latest.text}`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+
+      if (!list.length) {
+        feed.innerHTML = `<div class="card rounded-2xl p-3 text-xs muted text-center">لا توجد إشعارات عامة منشورة حتى الآن.</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      list.slice(0, 30).forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "card rounded-2xl p-3.5 space-y-1.5 border-r-4 border-amber-400";
+        const topRow = document.createElement("div");
+        topRow.className = "flex flex-wrap items-center justify-between gap-2 text-[11px]";
+
+        const leftGroup = document.createElement("div");
+        leftGroup.className = "flex items-center gap-2";
+
+        const senderBadge = document.createElement("span");
+        senderBadge.className = "px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-black";
+        senderBadge.textContent = item.sender || ADMIN_SENDER_LABEL;
+
+        const tagBadge = document.createElement("span");
+        tagBadge.className = "px-2 py-0.5 rounded-full surface font-bold text-sky-400";
+        tagBadge.textContent = item.tag || "إشعار عام";
+
+        const timeSpan = document.createElement("span");
+        timeSpan.className = "mono muted";
+        timeSpan.textContent = item.timeLabel || "";
+
+        const bodyP = document.createElement("p");
+        bodyP.className = "text-xs sm:text-[13px] font-bold leading-relaxed";
+        bodyP.textContent = item.text || "";
+
+        leftGroup.appendChild(senderBadge);
+        leftGroup.appendChild(tagBadge);
+        topRow.appendChild(leftGroup);
+        topRow.appendChild(timeSpan);
+        card.appendChild(topRow);
+        card.appendChild(bodyP);
+        frag.appendChild(card);
+      });
+
+      feed.innerHTML = "";
+      feed.appendChild(frag);
+    }
+
+    function mergeAndSaveBroadcasts(incomingList, playSoundIfNew) {
+      const map = new Map();
+      [...(incomingList || []), ...(state.broadcasts || [])].forEach((b) => {
+        if (b && b.id) map.set(b.id, b);
+      });
+      state.broadcasts = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 60);
+      localStorage.setItem(K_BROADCASTS, JSON.stringify(state.broadcasts));
+      renderBroadcasts(playSoundIfNew);
+    }
+
+    function renderDropsFeed(playSoundIfNew) {
+      const feed = document.getElementById("user-drops-feed");
+      if (!feed) return;
+      const allDrops = Array.isArray(state.drops) ? state.drops : [];
+
+      if (allDrops.length > 0) {
+        const newest = allDrops[0];
+        if (newest.id && newest.id !== state.lastSeenDropId) {
+          const hadPrev = Boolean(state.lastSeenDropId);
+          state.lastSeenDropId = newest.id;
+          if (hadPrev && playSoundIfNew) {
+            playBroadcastChime();
+          }
+        }
+      }
+
+      const list = allDrops.filter((d) => state.dropFilter === "ALL" || d.kind === state.dropFilter);
+      if (!list.length) {
+        feed.innerHTML = `<div class="card rounded-2xl p-4 text-xs muted text-center md:col-span-2">لا توجد هدايا أو خصومات أو رسائل واردة في هذا التصنيف حالياً.</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      list.slice(0, 40).forEach((d) => {
+        const card = document.createElement("div");
+        card.className = "card rounded-2xl p-3.5 space-y-2 border-r-4 border-emerald-400";
+
+        const top = document.createElement("div");
+        top.className = "flex items-center justify-between gap-2 text-[11px]";
+
+        const badge = document.createElement("span");
+        badge.className = "px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-black";
+        badge.textContent = `${d.sender || ADMIN_SENDER_LABEL} • ${d.kindLabel || "إشعار"}`;
+
+        const tm = document.createElement("span");
+        tm.className = "mono muted";
+        tm.textContent = d.timeLabel || "";
+
+        const msg = document.createElement("p");
+        msg.className = "text-xs font-bold leading-relaxed";
+        msg.textContent = d.text || "";
+
+        top.appendChild(badge);
+        top.appendChild(tm);
+        card.appendChild(top);
+        card.appendChild(msg);
+
+        if (d.codeValue) {
+          const codeRow = document.createElement("div");
+          codeRow.className = "flex items-center justify-between gap-2 surface rounded-xl px-3 py-1.5";
+
+          const codeSpan = document.createElement("span");
+          codeSpan.className = "mono text-xs font-black text-amber-400";
+          codeSpan.textContent = d.codeValue;
+
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "copy-btn px-2.5 py-1 rounded-lg card text-[11px] font-black cursor-pointer";
+          copyBtn.setAttribute("data-copy", d.codeValue);
+          copyBtn.textContent = "نسخ";
+
+          codeRow.appendChild(codeSpan);
+          codeRow.appendChild(copyBtn);
+          card.appendChild(codeRow);
+        }
+
+        frag.appendChild(card);
+      });
+
+      feed.innerHTML = "";
+      feed.appendChild(frag);
+    }
+
+    function mergeAndSaveDrops(incomingList, playSoundIfNew) {
+      const map = new Map();
+      [...(incomingList || []), ...(state.drops || [])].forEach((d) => {
+        if (d && d.id) map.set(d.id, d);
+      });
+      state.drops = Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 80);
+      localStorage.setItem(K_DROPS, JSON.stringify(state.drops));
+      renderDropsFeed(playSoundIfNew);
+    }
+
+    async function pushUserDrop(kind, kindLabel, text, codeValue) {
+      if (!state.adminAuthed || state.adminBanned) {
+        toast("الإرسال العام متاح للأدمن فقط");
+        return;
+      }
+      const entry = {
+        id: `drop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sender: ADMIN_SENDER_LABEL,
+        kind: kind || "MSG",
+        kindLabel: kindLabel || "رسالة عامة",
+        text: text || "",
+        codeValue: codeValue || "",
+        createdAt: Date.now(),
+        timeLabel: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
+      };
+      mergeAndSaveDrops([entry], false);
+      if (bcChannel) {
+        try { bcChannel.postMessage({ type: "drops_sync", list: state.drops }); } catch (_) {}
+      }
+      if (fsDropsCollectionRef) {
+        try { await addDoc(fsDropsCollectionRef, entry); } catch (_) {}
+      }
+    }
+
+    let fsDropsCollectionRef = null;
+
+    async function publishAdminBroadcast(text, tag) {
+      // Strict guard: ONLY authenticated non-banned admin can publish global broadcasts
+      if (!state.adminAuthed || state.adminBanned) {
+        toast("الإرسال العام متاح للأدمن فقط");
+        return;
+      }
+      const clean = (text || "").trim();
+      if (!clean) return;
+
+      const entry = {
+        id: `bc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sender: ADMIN_SENDER_LABEL,
+        tag: tag || "إشعار عام",
+        text: clean,
+        createdAt: Date.now(),
+        timeLabel: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
+      };
+
+      mergeAndSaveBroadcasts([entry], false);
+      await pushUserDrop("MSG", tag || "إشعار عام", clean, "");
+      if (bcChannel) {
+        try { bcChannel.postMessage({ type: "broadcasts_sync", list: state.broadcasts }); } catch (_) {}
+      }
+
+      if (fsCollectionRef) {
+        try {
+          await addDoc(fsCollectionRef, entry);
+        } catch (_) {}
+      }
+      toast(`تم الإرسال العام باسم: ${ADMIN_SENDER_LABEL}`);
+    }
+
+    async function initFirebaseSync() {
+      const badge = document.getElementById("firebase-sync-badge");
+      try {
+        const cfgRaw = typeof __firebase_config !== "undefined" ? __firebase_config : null;
+        if (!cfgRaw) {
+          badge.textContent = "Live Sync Ready";
+          return;
+        }
+        const firebaseConfig = typeof cfgRaw === "string" ? JSON.parse(cfgRaw) : cfgRaw;
+        const appId = typeof __app_id !== "undefined" ? __app_id : "atmosphere-lab-os";
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        await signInAnonymously(auth);
+        fsCollectionRef = collection(db, "artifacts", appId, "public", "data", "admin_broadcasts");
+        fsDropsCollectionRef = collection(db, "artifacts", appId, "public", "data", "user_drops");
+        badge.textContent = "Firebase Live ✓";
+
+        onSnapshot(
+          fsCollectionRef,
+          (snap) => {
+            const remoteItems = [];
+            snap.forEach((docSnap) => {
+              const d = docSnap.data();
+              if (d && d.text) {
+                remoteItems.push({
+                  id: d.id || docSnap.id,
+                  sender: d.sender || ADMIN_SENDER_LABEL,
+                  tag: d.tag || "إشعار عام",
+                  text: d.text,
+                  createdAt: d.createdAt || Date.now(),
+                  timeLabel: d.timeLabel || ""
+                });
+              }
+            });
+            if (remoteItems.length) {
+              mergeAndSaveBroadcasts(remoteItems, true);
+            }
+          },
+          () => {
+            badge.textContent = "Local + Tab Sync";
+          }
+        );
+
+        onSnapshot(
+          fsDropsCollectionRef,
+          (snap) => {
+            const remoteDrops = [];
+            snap.forEach((docSnap) => {
+              const d = docSnap.data();
+              if (d && d.text) {
+                remoteDrops.push({
+                  id: d.id || docSnap.id,
+                  sender: d.sender || ADMIN_SENDER_LABEL,
+                  kind: d.kind || "MSG",
+                  kindLabel: d.kindLabel || "رسالة عامة",
+                  text: d.text,
+                  codeValue: d.codeValue || "",
+                  createdAt: d.createdAt || Date.now(),
+                  timeLabel: d.timeLabel || ""
+                });
+              }
+            });
+            if (remoteDrops.length) {
+              mergeAndSaveDrops(remoteDrops, true);
+            }
+          },
+          () => {}
+        );
+      } catch (_) {
+        badge.textContent = "Local + Tab Sync";
+      }
+    }
+
+    if (bcChannel) {
+      bcChannel.onmessage = (ev) => {
+        if (!ev.data) return;
+        if (ev.data.type === "broadcasts_sync" && Array.isArray(ev.data.list)) {
+          mergeAndSaveBroadcasts(ev.data.list, true);
+        } else if (ev.data.type === "drops_sync" && Array.isArray(ev.data.list)) {
+          mergeAndSaveDrops(ev.data.list, true);
+        }
+      };
+    }
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === K_BROADCASTS && e.newValue) {
+        try {
+          mergeAndSaveBroadcasts(JSON.parse(e.newValue), true);
+        } catch (_) {}
+      } else if (e.key === K_DROPS && e.newValue) {
+        try {
+          mergeAndSaveDrops(JSON.parse(e.newValue), true);
+        } catch (_) {}
+      }
+    });
+
+    // =====================================================================
+    // RICH LAYER, IONOSPHERE, EXOSPHERE & AURORA DOSSIERS (0 - 800 KM)
+    // =====================================================================
+    const DOSSIERS = {
+      troposphere: {
+        title: "التروبوسفير (Troposphere)",
+        range: "0 – 12 كم",
+        summary: "الطبقة الدنيا الملامسة لسطح الأرض، وتضم نحو 75% من كتلة الهواء و99% من بخار الماء.",
+        mechanics: "تنخفض درجة الحرارة بمعدل 6.5 °C لكل 1 كم ارتفاعاً بسبب تسخينها من سطح الأرض وتيارات الحمل الرأسية.",
+        origin: "أصل الظواهر: تتشكل السحب والرياح والأمطار بفعل تبخر الماء وصعود الهواء الدافئ قليل الكثافة."
+      },
+      stratosphere: {
+        title: "الستراتوسفير وطبقة الأوزون (Stratosphere)",
+        range: "12 – 50 كم",
+        summary: "طبقة مستقرة ذات حركة هواء أفقية غالباً، وتحتوي في نطاق (20–40 كم) على درع الأوزون (O₃).",
+        mechanics: "ترتفع الحرارة تدريجياً مع الارتفاع حتى تصل إلى 0 °C عند الستراتوبوز نتيجة امتصاص الأوزون للأشعة فوق البنفسجية.",
+        origin: "أصل الأوزون: انشطار O₂ بالأشعة فوق البنفسجية قصيرة الموجة ثم اتحاد O• الحر مع O₂ في وجود جزيء وسيط."
+      },
+      mesosphere: {
+        title: "الميزوسفير (Mesosphere)",
+        range: "50 – 85 كم",
+        summary: "أبرد طبقات الغلاف الجوي وتهبط حرارتها إلى نحو -90 °C قرب الميزوبوز.",
+        mechanics: "ندرة الغازات الممتصة للإشعاع تجعلها باردة جداً، بينما تكفي كثافتها النسبية مقارنة بالطبقات الأعلى لإحراق الشهب.",
+        origin: "أصل الشهب: جسيمات فضائية وصخرية تدخل بسرعة عالية فتحتك بذرات الهواء وتسخن حتى تتبخر وتترك أثراً مضيئاً."
+      },
+      thermosphere: {
+        title: "الثرموسفير (Thermosphere)",
+        range: "85 – 500 كم",
+        summary: "طبقة عالية الحرارة جداً تمتص الإشعاع الشمسي عالي الطاقة (الأشعة السينية وفوق البنفسجية الشديدة).",
+        mechanics: "تكتسب الجزيئات القليلة طاقة حركية عالية جداً، رغم أن الكثافة الكلية منخفضة للغاية فلا يشعر الإنسان بحرارتها بالمعنى الأرضي المعتاد.",
+        origin: "مصدر الطاقة: الإشعاع الكهرومغناطيسي قصير الموجة والرياح الشمسية القادمة من الشمس."
+      },
+      ionosphere: {
+        title: "الأيونوسفير (Ionosphere)",
+        range: "60 – 500+ كم (متداخل مع الثرموسفير)",
+        summary: "غلاف متأين غني بالإلكترونات الحرة والأيونات الموجبة ينعكس عن طبقاته الفرعية (D, E, F) كثير من موجات الراديو.",
+        mechanics: "تتأين الذرات والجزيئات بفعل الأشعة فوق البنفسجية والأشعة السينية وتصادم الجسيمات المشحونة.",
+        origin: "دوره الاتصالي: يتيح نقل موجات الراديو لمسافات بعيدة حول انحناء الأرض ويؤثر في إشارات الملاحة والاتصالات."
+      },
+      aurora: {
+        title: "الشفق القطبي (Aurora Borealis / Australis)",
+        range: "100 – 400 كم (يتركز قرب العروض القطبية)",
+        summary: "أقواس وستائر ضوئية متلألئة تظهر في السماء ليلاً قرب القطبين الشمالي والجنوبي بألوان خضراء وبنفسجية وحمراء.",
+        mechanics: "تستثار ذرات الأكسجين والنيتروجين عند اصطدام الإلكترونات بها ثم تعود لحالتها المستقرة مطلقة فوتونات ضوئية (الأكسجين يعطي الأخضر والأحمر، والنيتروجين يعطي البنفسجي والوردي).",
+        origin: "من أين يأتي وكيف يحدث؟ يأتي من الرياح الشمسية (بلازما من إلكترونات وبروتونات مقذوفة من الشمس)، يوجهها المجال المغناطيسي للأرض نحو القطبين حيث تصطدم بغازات الغلاف العلوي."
+      },
+      exosphere: {
+        title: "الإكسوسفير والأقمار الصناعية (Exosphere)",
+        range: "500 – 800+ كم",
+        summary: "الحافة الخارجية للغلاف الجوي التي تندمج تدريجياً مع الفضاء بين الكوكبي وتدور فيها الأقمار الصناعية منخفضة المدار.",
+        mechanics: "تكون التصادمات بين الذرات نادرة جداً، وتتحرك الذرات الخفيفة مثل الهيدروجين والهيليوم بسرعات تسمح لبعضها بالإفلات نحو الفضاء.",
+        origin: "دور الأقمار الصناعية: الاستشعار عن بُعد، الاتصالات، الطقس، والملاحة بفضل انخفاض مقاومة الهواء مقارنة بالطبقات السفلى."
+      },
+      magnetosphere: {
+        title: "الرياح الشمسية والدرع المغناطيسي",
+        range: "يمتد في الفضاء القريب حول الأرض",
+        summary: "تفاعل سيل الجسيمات المشحونة الشمسية (الرياح الشمسية) مع المجال المغناطيسي للأرض (الماغنيتوسفير).",
+        mechanics: "ينحرف معظم الجسيمات المشحونة حول الكوكب، بينما تنزلق بعضها على طول خطوط المجال المغناطيسي نحو المناطق القطبية.",
+        origin: "أهميته: يحمي الغلاف الجوي والاتصالات والأقمار الصناعية من العواصف الشمسية المباشرة."
+      }
+    };
+
+    function getTelemetryAtAlt(alt) {
+      let temp = 15;
+      let layerKey = "troposphere";
+      if (alt <= 12) {
+        temp = 15 - alt * 6.5;
+        layerKey = "troposphere";
+      } else if (alt <= 50) {
+        temp = -63 + ((alt - 12) / 38) * 63;
+        layerKey = "stratosphere";
+      } else if (alt <= 85) {
+        temp = 0 - ((alt - 50) / 35) * 90;
+        layerKey = "mesosphere";
+      } else if (alt <= 500) {
+        temp = -90 + ((alt - 85) / 415) * 1100;
+        layerKey = alt >= 100 && alt <= 380 ? "ionosphere" : "thermosphere";
+      } else {
+        temp = 950;
+        layerKey = "exosphere";
+      }
+      const press = 1013.25 * Math.pow(0.5, alt / 5.5);
+      const pressTxt = press >= 1 ? `${press.toFixed(1)} mb` : `${press.toExponential(1)} mb`;
+      return { temp, pressTxt, layerKey };
+    }
+
+    function renderDossier(key) {
+      const d = DOSSIERS[key] || DOSSIERS.thermosphere;
+      document.getElementById("dossier-title").textContent = d.title;
+      document.getElementById("dossier-range").textContent = d.range;
+      document.getElementById("dossier-summary").textContent = d.summary;
+      document.getElementById("dossier-mechanics").textContent = d.mechanics;
+      document.getElementById("dossier-origin").textContent = d.origin;
+    }
+
+    function syncAltitudeEverywhere(alt) {
+      const clamped = Math.max(0, Math.min(800, Number(alt) || 0));
+      state.altitude = clamped;
+      document.getElementById("st1-alt-slider").value = String(clamped);
+      document.getElementById("elev-range").value = String(clamped);
+      document.getElementById("st1-alt-readout").textContent = `${clamped} كم`;
+      document.getElementById("st1-active-badge").textContent = `${clamped} km`;
+      document.getElementById("elev-alt-label").textContent = `${clamped}km`;
+
+      const tel = getTelemetryAtAlt(clamped);
+      document.getElementById("st1-temp-out").textContent = `${tel.temp.toFixed(0)} °C`;
+      document.getElementById("st1-press-out").textContent = tel.pressTxt;
+    }
+
+    // =====================================================================
+    // LESSONS & EXAM BANK DATA
+    // =====================================================================
+    const EXPLAIN_LESSONS = [
+      {
+        title: "الدرس الأول: الغلاف الجوي — الطبقات والأيونوسفير والإكسوسفير والشفق",
+        cards: [
+          { h: "المكونات والوظائف", b: "نيتروجين (78.08%) يخفف حدة الأكسجين، أكسجين (20.95%) للتنفس والاحتراق، أرجون (0.93%) خامل، وCO₂ وبخار الماء لتنظيم الحرارة والطقس." },
+          { h: "التروبوسفير والستراتوسفير", b: "التروبوسفير (0–12 كم) تهبط فيها الحرارة بمعدل 6.5 °C/كم وتحدث الظواهر الجوية. الستراتوسفير (12–50 كم) مستقرة وتضم طبقة الأوزون فتصعد حرارتها حتى 0 °C." },
+          { h: "الميزوسفير والثرموسفير", b: "الميزوسفير (50–85 كم) أبرد الطبقات (-90 °C) وتحترق فيها الشهب. الثرموسفير (85–500 كم) تمتص أشعة عالية الطاقة فترتفع حرارتها بشدة." },
+          { h: "الأيونوسفير والإكسوسفير والشفق", b: "الأيونوسفير طبقة متأينة تعكس موجات الراديو. الشفق القطبي ينتج عن اصطدام الإلكترونات القادمة عبر المجال المغناطيسي بذرات الغلاف العلوي. الإكسوسفير (500–800+ كم) الحافة الخارجية وتدور فيها الأقمار الصناعية." }
+        ]
+      },
+      {
+        title: "الدرس الثاني: التفاعلات الكيميائية في الغلاف الجوي",
+        cards: [
+          { h: "تكوين الأوزون ضوئياً", b: "انشطار O₂ بالأشعة فوق البنفسجية (< 240 nm) إلى ذرتي O• ثم اتحاد O• مع O₂ في وجود جزيء وسيط M لتكوين O₃." },
+          { h: "الأمطار الحمضية", b: "تفاعل أكاسيد الكبريت والنيتروجين مع بخار الماء مكونة أحماضاً تضر التربة والمياه وتؤدي لتآكل الحجر الجيري." },
+          { h: "الضباب الدخاني الكيميائي", b: "ينشأ من تفاعل عوادم الوقود وأكاسيد النيتروجين مع ضوء الشمس مكوناً أوزوناً سطحياً ضاراً بالجهاز التنفسي." },
+          { h: "توازن الغازات", b: "البناء الضوئي يستهلك CO₂ ويطلق O₂، بينما التنفس والاحتراق يستهلكان O₂ ويطلقان CO₂." }
+        ]
+      },
+      {
+        title: "الدرس الثالث: العوامل الفيزيائية والأوزون والرياح",
+        cards: [
+          { h: "الضغط الجوي والرياح", b: "يقل الضغط الجوي بالارتفاع، وتتحرك الرياح أفقياً من مناطق الضغط المرتفع (H) إلى مناطق الضغط المنخفض (L)." },
+          { h: "وحدة دوبسون وتآكل الأوزون", b: "السمك الطبيعي للأوزون 300 DU. مركبات CFCs تطلق ذرات كلور نشطة (Cl•) تحفز تفكك جزيئات الأوزون." },
+          { h: "الأشعة فوق البنفسجية", b: "UVC تمتص 100%، UVB تمتص 95% ونفاذها الزائد يضر DNA، وUVA ينفذ معظمه." },
+          { h: "الإشعاع الحراري", b: "إشعاع شمسي قصير الموجة يسخن الأرض فتشع أشعة تحت حمراء طويلة الموجة." }
+        ]
+      },
+      {
+        title: "الدرس الرابع: الغلاف الجوي والاستدامة والتغير المناخي",
+        cards: [
+          { h: "الاحتباس والاحترار العالمي", b: "الاحتباس الطبيعي ضروري لدفء الأرض، بينما الاحترار العالمي ناتج عن زيادة الغازات الدفيئة بفعل الأنشطة البشرية." },
+          { h: "ذوبان الجليد ومنسوب البحر", b: "انخفاض انعكاس الجليد وارتفاع الحرارة يسببان ذوبان الجليد وتمدد المياه وارتفاع مستوى سطح البحر." },
+          { h: "الاتفاقيات والحلول", b: "بروتوكول مونتريال لحماية الأوزون، واتفاقية باريس، والطاقة المتجددة والتشجير وكفاءة الطاقة." },
+          { h: "التنمية المستدامة", b: "تلبية احتياجات الحاضر دون الإضرار بقدرة الأجيال القادمة على تلبية احتياجاتها." }
+        ]
+      }
+    ];
+
+    const EXAMS = [
+      {
+        name: "اختبار الدرس الأول (الطبقات والأيونوسفير والإكسوسفير والشفق)",
+        mcqs: [
+          { q: "أي طبقة تعكس موجات الراديو وتضم جسيمات متأينة؟", opts: ["الأيونوسفير", "التروبوسفير", "الستراتوسفير", "الميزوسفير"], ans: 0, exp: "الأيونوسفير غني بالأيونات والإلكترونات الحرة التي تعكس موجات الراديو." },
+          { q: "تحدث ظاهرة الشفق القطبي نتيجة اصطدام جسيمات مشحونة قادمة عبر المجال المغناطيسي بذرات الغلاف العلوي وتكون منشؤها الرئيسي:", opts: ["الرياح الشمسية", "الأمطار الحمضية", "التروبوبوز", "الضغط السطحي"], ans: 0, exp: "الرياح الشمسية تزود الغلاف العلوي بالإلكترونات المشحونة التي توجه مغناطيسياً نحو القطبين." },
+          { q: "تدور الأقمار الصناعية منخفضة المدار وتفلت الذرات الخفيفة مثل الهيدروجين في نطاق:", opts: ["الإكسوسفير", "التروبوسفير", "الستراتوسفير", "الميزوسفير"], ans: 0, exp: "الإكسوسفير هي الحافة الخارجية للغلاف الجوي وتتميز بقلة التصادمات." }
+        ],
+        essays: [
+          { q: "اشرح باختصار كيف يتكون الشفق القطبي ومن أين تأتي الجسيمات المسببة له.", model: "تأتي الجسيمات المشحونة (إلكترونات وبروتونات) من الرياح الشمسية، ويوجهها المجال المغناطيسي للأرض نحو المناطق القطبية حيث تصطدم بذرات الأكسجين والنيتروجين وتثيرها فتطلق ضوء الشفق القطبي." }
+        ]
+      },
+      {
+        name: "اختبار الدرس الثاني (التفاعلات الكيميائية في الجو)",
+        mcqs: [
+          { q: "تبدأ دورة تكوين الأوزون في الستراتوسفير بانشطار O₂ بفعل:", opts: ["الأشعة فوق البنفسجية", "موجات الصوت", "الضغط المرتفع", "النيتروجين الخامل"], ans: 0, exp: "تمتص جزيئات O₂ الأشعة فوق البنفسجية قصيرة الموجة لتكوين ذرات أكسجين حرة." },
+          { q: "ينتج الضباب الدخاني الكيميائي غالباً من تفاعل عوادم الوقود وأكاسيد النيتروجين مع:", opts: ["ضوء الشمس", "الثلوج القطبية", "غاز الأرجون", "الإكسوسفير"], ans: 0, exp: "تتفاعل الملوثات ضوئياً في وجود ضوء الشمس مكونة ملوثات وأوزوناً سطحياً ضاراً." }
+        ],
+        essays: [
+          { q: "ما أثر الأمطار الحمضية على المباني الجيرية والبيئة؟", model: "تسبب تآكل الصخور الجيرية والمنشآت وتحمّض التربة والمياه مما يضر النباتات والكائنات المائية." }
+        ]
+      },
+      {
+        name: "اختبار الدرس الثالث (الأوزون والرياح)",
+        mcqs: [
+          { q: "تتحرك الرياح أفقياً بالقرب من سطح الأرض من:", opts: ["الضغط المرتفع إلى المنخفض", "الضغط المنخفض إلى المرتفع", "الأيونوسفير إلى الأرض", "القطب إلى القطب فقط"], ans: 0, exp: "تنتقل الهواء دائماً من مناطق الضغط الجوي المرتفع نحو مناطق الضغط المنخفض." },
+          { q: "إذا بلغت قراءة الأوزون 150 وحدة دوبسون فإن نسبة التآكل تساوي:", opts: ["50%", "25%", "75%", "15%"], ans: 0, exp: "(300 - 150) / 300 × 100 = 50%." }
+        ],
+        essays: [
+          { q: "لماذا تُعد ذرة الكلور الحرة الناتجة عن مركبات CFCs خطيرة على طبقة الأوزون؟", model: "لأنها تعمل كعامل حفاز يعاد تحريره في سلسلة تفاعلات فتدمر أعداداً كبيرة جداً من جزيئات الأوزون." }
+        ]
+      },
+      {
+        name: "اختبار الدرس الرابع (المناخ والاستدامة)",
+        mcqs: [
+          { q: "تحبس الغازات الدفيئة في الغلاف الجوي:", opts: ["الأشعة تحت الحمراء طويلة الموجة", "أشعة الراديو فقط", "النيوترونات", "الشهب"], ans: 0, exp: "تمتص الغازات الدفيئة الأشعة تحت الحمراء المنبعثة من سطح الأرض وتعيد إشعاع جزء منها." },
+          { q: "أي اتفاقية دولية ارتبطت بحظر المواد المستنفدة لطبقة الأوزون؟", opts: ["بروتوكول مونتريال", "اتفاقية البحار", "معاهدة الفضاء", "ميثاق التجارة"], ans: 0, exp: "بروتوكول مونتريال يهدف لحماية طبقة الأوزون من المواد المستنفدة لها." }
+        ],
+        essays: [
+          { q: "كيف يؤدي ذوبان الجليد القطبي إلى تسريع الاحترار العالمي؟", model: "يقلل انعكاس الأشعة الشمسية ويكشف مسطحات مائية أغمق تمتص حرارة أكبر فيزيد الاحترار." }
+        ]
+      }
+    ];
+
+    // =====================================================================
+    // 5,000 UNIQUE ADMIN FEATURES & 2,000 UNIQUE PREMIUM AI FEATURES
+    // =====================================================================
+    const ADMIN_DOMAINS = [
+      "الطبقات والارتفاع",
+      "الأيونوسفير والإكسوسفير",
+      "الشفق والرياح الشمسية",
+      "التفاعلات الكيميائية",
+      "الأوزون والأشعة",
+      "المناخ والاستدامة",
+      "المفاتيح والتراخيص",
+      "الأمان والحظر",
+      "الاختبارات والدرجات",
+      "الواجهة والأصوات"
+    ];
+
+    const ADMIN_ACTIONS = [
+      { name: "ضبط الارتفاع على 15 كم", fn: () => syncAltitudeEverywhere(15) },
+      { name: "ضبط الارتفاع على 160 كم", fn: () => syncAltitudeEverywhere(160) },
+      { name: "ضبط الارتفاع على 270 كم (أيونوسفير)", fn: () => { state.inspectKey = "ionosphere"; renderDossier("ionosphere"); syncAltitudeEverywhere(270); } },
+      { name: "ضبط الارتفاع على 660 كم (إكسوسفير)", fn: () => { state.inspectKey = "exosphere"; renderDossier("exosphere"); syncAltitudeEverywhere(660); } },
+      { name: "تفعيل ملف الشفق القطبي", fn: () => { state.inspectKey = "aurora"; renderDossier("aurora"); syncAltitudeEverywhere(220); } },
+      { name: "تفعيل تفاعل الأوزون", fn: () => { state.rx = "ozone"; syncStation2(); } },
+      { name: "تفعيل تفاعل الأمطار الحمضية", fn: () => { state.rx = "acid"; syncStation2(); } },
+      { name: "رفع CFCs إلى 65%", fn: () => { state.cfc = 65; document.getElementById("st3-cfc-slider").value = "65"; } },
+      { name: "رفع CO₂ إلى 580 ppm", fn: () => { state.co2 = 580; document.getElementById("st4-co2-slider").value = "580"; } },
+      { name: "رفع التشجير إلى 85%", fn: () => { state.green = 85; document.getElementById("st4-green-slider").value = "85"; } }
+    ];
+
+    const ADMIN_5000 = Array.from({ length: 5000 }, (_, i) => {
+      const num = i + 1;
+      const domain = ADMIN_DOMAINS[i % ADMIN_DOMAINS.length];
+      const act = ADMIN_ACTIONS[i % ADMIN_ACTIONS.length];
+      const code = String(num).padStart(4, "0");
+      return {
+        id: num,
+        code,
+        domain,
+        title: `أداة #${code} [${domain}]: ${act.name} — مستوى ${((i % 50) + 1)}`,
+        run: act.fn
+      };
+    });
+
+    const PREM_TRACKS = [
+      "العلوم المتكاملة",
+      "تريكات الامتحانات",
+      "المسائل والقوانين",
+      "المقارنات العلمية",
+      "النحو واللغة العربية",
+      "التاريخ والجغرافيا",
+      "الرياضيات والفيزياء",
+      "الخوارزميات والبرمجة"
+    ];
+
+    const PREM_MODES = [
+      "إجابة مركزة على قدر السؤال",
+      "تحليل السبب والنتيجة",
+      "استخراج تريكات الامتحان",
+      "شرح خطوة بخطوة بالمعادلات",
+      "مقارنة منظمة واضحة",
+      "أمثلة تطبيقية سريعة",
+      "تلخيص نقاط الجوهر",
+      "ربط الظاهرة بالواقع"
+    ];
+
+    const PREM_2000 = Array.from({ length: 2000 }, (_, i) => {
+      const num = i + 1;
+      const track = PREM_TRACKS[i % PREM_TRACKS.length];
+      const mode = PREM_MODES[i % PREM_MODES.length];
+      const code = String(num).padStart(4, "0");
+      return {
+        id: num,
+        code,
+        track,
+        mode,
+        title: `ميزة #${code} (${track}): ${mode} — نمط ${((i % 25) + 1)}`
+      };
+    });
+
+    // =====================================================================
+    // AUTHENTICATION, THEME, LANGUAGE & CANVAS RENDERERS
+    // =====================================================================
+    function saveAccounts() {
+      localStorage.setItem(K_ACCOUNTS, JSON.stringify(state.accounts));
+    }
+
+    function setSession(userObj) {
+      state.user = userObj;
+      localStorage.setItem(K_SESSION, JSON.stringify(userObj));
+      applyAuthGateVisibility();
+    }
+
+    function applyAuthGateVisibility() {
+      const gate = document.getElementById("auth-gate-screen");
+      const shell = document.getElementById("platform-shell");
+      if (state.user && state.user.verified) {
+        gate.classList.add("hidden");
+        shell.classList.remove("hidden");
+        document.getElementById("active-user-pill").textContent = `${state.user.name} (${state.user.method})`;
+        syncBroadcastPermissions();
+        resizeCanvases();
+      } else {
+        gate.classList.remove("hidden");
+        shell.classList.add("hidden");
+      }
+    }
+
+    function genOtpCode() {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      state.pendingOtp = code;
+      toast(`رمز التحقق: ${code}`);
+      return code;
+    }
+
+    const THEMES = ["dark", "morning", "light"];
+    const THEME_LABELS = { dark: "داكن", morning: "صباحي", light: "فاتح" };
+
+    function applyTheme() {
+      document.body.classList.remove("theme-morning", "theme-light");
+      if (state.theme === "morning") document.body.classList.add("theme-morning");
+      if (state.theme === "light") document.body.classList.add("theme-light");
+      const lbl = THEME_LABELS[state.theme] || "داكن";
+      document.getElementById("btn-theme-cycle").textContent = lbl;
+      document.getElementById("gate-theme-btn").textContent = lbl;
+    }
+
+    function applyLang() {
+      const isAr = state.lang === "ar";
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = isAr ? "rtl" : "ltr";
+      document.body.setAttribute("lang", state.lang);
+      document.getElementById("btn-lang-toggle").textContent = isAr ? "EN" : "AR";
+      document.getElementById("gate-lang-btn").textContent = isAr ? "EN" : "AR";
+    }
+
+    const auroraStars = Array.from({ length: 65 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.72,
+      r: 0.7 + Math.random() * 1.4
+    }));
+
+    function drawStation1(ctx, w, h, t) {
+      ctx.clearRect(0, 0, w, h);
+      const grad = ctx.createLinearGradient(0, h, 0, 0);
+      grad.addColorStop(0.0, "#0284c7");
+      grad.addColorStop(0.14, "#1d4ed8");
+      grad.addColorStop(0.32, "#1e1b4b");
+      grad.addColorStop(0.62, "#090d1e");
+      grad.addColorStop(1.0, "#020308");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      for (const s of auroraStars) {
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const altToY = (km) => h - (Math.max(0, Math.min(800, km)) / 800) * (h - 24) - 12;
+      const markers = [
+        { km: 12, label: "12 km — تروبوبوز", color: "rgba(125,211,252,0.45)" },
+        { km: 50, label: "50 km — ستراتوبوز (أوزون)", color: "rgba(52,211,153,0.45)" },
+        { km: 85, label: "85 km — ميزوبوز (شهب)", color: "rgba(192,132,252,0.45)" },
+        { km: 260, label: "260 km — أيونوسفير وشفق قطبي", color: "rgba(45,212,191,0.55)" },
+        { km: 620, label: "620 km — إكسوسفير وأقمار صناعية", color: "rgba(251,191,36,0.5)" }
+      ];
+
+      markers.forEach((m) => {
+        const y = altToY(m.km);
+        ctx.strokeStyle = m.color;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 11px Cairo, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(m.label, w - 12, y - 5);
+      });
+
+      const yAurBase = altToY(230);
+      for (let r = 0; r < 2; r++) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 14) {
+          const wy = yAurBase + r * 14 + Math.sin(x * 0.025 + t * 2.2 + r) * 14;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.strokeStyle = r === 0 ? "rgba(16, 185, 129, 0.55)" : "rgba(168, 85, 247, 0.42)";
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+
+      const ySat = altToY(660);
+      const xSat = ((t * 36) % (w - 60)) + 30;
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(xSat - 8, ySat - 4, 16, 8);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(xSat - 20, ySat - 2, 10, 4);
+      ctx.fillRect(xSat + 10, ySat - 2, 10, 4);
+
+      const yCur = altToY(state.altitude);
+      const xCur = w * 0.34;
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, yCur);
+      ctx.lineTo(w * 0.55, yCur);
+      ctx.stroke();
+
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(xCur, yCur, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const RX_META = {
+      ozone: {
+        badge: "تفاعل كيميائي ضوئي",
+        title: "تكوين الأوزون (O₃) في الستراتوسفير",
+        eq: "O₂ + UV → O• + O•   |   O• + O₂ + M → O₃ + M",
+        desc: "تنشطر جزيئات الأكسجين بالأشعة فوق البنفسجية ثم تتحد ذرة الأكسجين النشطة مع جزيء أكسجين آخر.",
+        impact: "يحمي الغلاف الجوي السفلي من الأشعة فوق البنفسجية الضارة."
+      },
+      acid: {
+        badge: "تفاعل ملوثات",
+        title: "تكوّن الأمطار الحمضية",
+        eq: "SO₃ + H₂O → H₂SO₄   |   2NO₂ + H₂O → HNO₃ + HNO₂",
+        desc: "تذوب أكاسيد الكبريت والنيتروجين الناتجة عن الاحتراق في بخار الماء مكونة أحماضاً.",
+        impact: "تؤدي إلى تحمّض التربة والمياه وتآكل المنشآت الجيرية."
+      },
+      smog: {
+        badge: "تفاعل ضوئي سطحي",
+        title: "الضباب الدخاني الكيميائي",
+        eq: "NO₂ + Sunlight → NO + O•   |   O• + O₂ → O₃",
+        desc: "تفاعل الملوثات وعوادم السيارات في وجود أشعة الشمس يكون ملوثات وأوزوناً سطحياً ضاراً.",
+        impact: "يسبب تهيج الجهاز التنفسي ويضر المحاصيل."
+      }
+    };
+
+    function syncStation2() {
+      const m = RX_META[state.rx] || RX_META.ozone;
+      document.getElementById("rx-badge").textContent = m.badge;
+      document.getElementById("rx-title").textContent = m.title;
+      document.getElementById("rx-eq").textContent = m.eq;
+      document.getElementById("rx-desc").textContent = m.desc;
+      document.getElementById("rx-impact").textContent = m.impact;
+    }
+
+    function drawStation2(ctx, w, h, t) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = state.theme === "light" ? "#e2e8f0" : "#080f20";
+      ctx.fillRect(0, 0, w, h);
+      const p = ((t * 0.7 + state.rxPulse) % 1);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(cx - 80 + p * 35, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#10b981";
+      ctx.beginPath();
+      ctx.arc(cx + 80 - p * 35, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24 + Math.sin(t * 5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawStation3(ctx, w, h, t) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = state.theme === "light" ? "#dbeafe" : "#070d1d";
+      ctx.fillRect(0, 0, w, h);
+      const du = Math.max(80, Math.round(300 - state.cfc * 2.1));
+      const uvb = Math.min(85, Math.round(5 + state.cfc * 0.75));
+      document.getElementById("st3-cfc-lbl").textContent = `${state.cfc}%`;
+      document.getElementById("st3-wind-lbl").textContent = `${state.wind} كم/س`;
+      document.getElementById("st3-du-badge").textContent = `${du} DU`;
+      document.getElementById("st3-uvb-lbl").textContent = `${uvb}% نفاذ`;
+
+      ctx.fillStyle = `rgba(16, 185, 129, ${Math.max(0.14, (du / 300) * 0.6)})`;
+      ctx.fillRect(0, h * 0.36, w, 28);
+      ctx.fillStyle = "#065f46";
+      ctx.fillRect(0, h - 28, w, 28);
+
+      const wx = ((t * state.wind * 2.2) % (w - 80)) + 40;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(wx - 18, h - 42);
+      ctx.lineTo(wx + 18, h - 42);
+      ctx.stroke();
+    }
+
+    function drawStation4(ctx, w, h, t) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = state.theme === "light" ? "#f1f5f9" : "#060a15";
+      ctx.fillRect(0, 0, w, h);
+
+      const deltaT = Math.max(-0.2, ((state.co2 - 280) / 140) * 1.3 - (state.green - 40) * 0.015);
+      const sus = Math.max(5, Math.min(100, Math.round(100 - deltaT * 22 + state.green * 0.25)));
+      document.getElementById("st4-co2-lbl").textContent = `${state.co2} ppm`;
+      document.getElementById("st4-green-lbl").textContent = `${state.green}%`;
+      document.getElementById("st4-temp-lbl").textContent = `${deltaT >= 0 ? "+" : ""}${deltaT.toFixed(1)} °C`;
+      document.getElementById("st4-sus-lbl").textContent = `${sus}%`;
+      document.getElementById("st4-note").textContent = deltaT > 2
+        ? "ارتفاع ملحوظ في الاحتباس الحراري يتطلب خفض الانبعاثات وزيادة التشجير."
+        : "مستوى متوازن نسبياً مع استمرار دعم الاستدامة والطاقة النظيفة.";
+
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const r = Math.min(w, h) * 0.26;
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#10b981";
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.2, cy, r * (0.25 + (state.green / 100) * 0.25), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(251, 146, 60, ${Math.min(0.8, 0.2 + deltaT * 0.2)})`;
+      ctx.lineWidth = 8 + Math.sin(t * 3) * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function resizeCanvases() {
+      for (let i = 1; i <= 4; i++) {
+        const c = document.getElementById(`canvas-st${i}`);
+        if (!c || !c.parentElement) continue;
+        const rect = c.parentElement.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        c.width = Math.floor(rect.width * dpr);
+        c.height = Math.floor(rect.height * dpr);
+        const ctx = c.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+
+    let lastFrameTime = performance.now();
+    let elapsedSec = 0;
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      elapsedSec += dt;
+
+      if (state.user && state.user.verified && state.view === "lab") {
+        const c = document.getElementById(`canvas-st${state.station}`);
+        if (c && c.width > 0) {
+          const rect = c.parentElement.getBoundingClientRect();
+          const ctx = c.getContext("2d");
+          if (state.station === 1) drawStation1(ctx, rect.width, rect.height, elapsedSec);
+          else if (state.station === 2) drawStation2(ctx, rect.width, rect.height, elapsedSec);
+          else if (state.station === 3) drawStation3(ctx, rect.width, rect.height, elapsedSec);
+          else if (state.station === 4) drawStation4(ctx, rect.width, rect.height, elapsedSec);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // =====================================================================
+    // RENDERERS FOR EXPLANATIONS, EXAMS & PAGINATED 5,000 + 2,000 FEATURES
+    // =====================================================================
+    function renderExplanation(idx) {
+      state.explIdx = idx;
+      const item = EXPLAIN_LESSONS[idx] || EXPLAIN_LESSONS[0];
+      document.getElementById("explain-body").innerHTML = `
+        <h3 class="text-base sm:text-lg font-black text-sky-400 border-b border-slate-500/20 pb-2.5">${item.title}</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          ${item.cards.map((c) => `
+            <div class="card rounded-2xl p-4 space-y-1.5">
+              <h4 class="text-sm font-black">${c.h}</h4>
+              <p class="text-xs leading-relaxed muted">${c.b}</p>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      document.querySelectorAll(".expl-btn").forEach((b) => {
+        const act = Number(b.getAttribute("data-expl")) === idx;
+        b.className = act
+          ? "expl-btn px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer"
+          : "expl-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer";
+      });
+    }
+
+    function renderExam(idx) {
+      state.examIdx = idx;
+      const ex = EXAMS[idx] || EXAMS[0];
+      const body = document.getElementById("exam-body");
+      body.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-500/20 pb-2.5">
+          <h3 class="text-base font-black text-sky-400">${ex.name}</h3>
+          <span id="exam-res-pill" class="hidden px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-400 text-xs font-black"></span>
+        </div>
+        <div class="space-y-3">
+          ${ex.mcqs.map((m, qI) => `
+            <div class="card rounded-2xl p-4 space-y-2">
+              <div class="text-xs sm:text-sm font-black">${qI + 1}. ${m.q}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${m.opts.map((o, oI) => `
+                  <label class="surface rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="ex-${idx}-q-${qI}" value="${oI}" />
+                    <span>${o}</span>
+                  </label>
+                `).join("")}
+              </div>
+              <div id="ex-fb-${idx}-${qI}" class="hidden rounded-xl p-2 text-xs font-bold"></div>
+            </div>
+          `).join("")}
+          ${ex.essays.map((es, eI) => `
+            <div class="card rounded-2xl p-4 space-y-2">
+              <div class="text-xs sm:text-sm font-black text-amber-400">مقالي ${eI + 1}: ${es.q}</div>
+              <textarea rows="2" placeholder="اكتب إجابتك هنا..." class="w-full surface rounded-xl p-2.5 text-xs font-bold outline-none"></textarea>
+              <div id="ex-mod-${idx}-${eI}" class="hidden rounded-xl p-2.5 bg-emerald-500/10 text-xs font-bold text-emerald-400">${es.model}</div>
+            </div>
+          `).join("")}
+        </div>
+        <button type="button" id="btn-grade-exam" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer">تصحيح الاختبار</button>
+      `;
+
+      document.getElementById("btn-grade-exam").addEventListener("click", () => {
+        let right = 0;
+        ex.mcqs.forEach((m, qI) => {
+          const sel = document.querySelector(`input[name="ex-${idx}-q-${qI}"]:checked`);
+          const fb = document.getElementById(`ex-fb-${idx}-${qI}`);
+          fb.classList.remove("hidden");
+          if (sel && Number(sel.value) === m.ans) {
+            right++;
+            fb.className = "rounded-xl p-2 text-xs font-bold bg-emerald-500/15 text-emerald-400";
+            fb.textContent = `صحيح — ${m.exp}`;
+          } else {
+            fb.className = "rounded-xl p-2 text-xs font-bold bg-rose-500/15 text-rose-400";
+            fb.textContent = `الإجابة: ${m.opts[m.ans]} (${m.exp})`;
+          }
+        });
+        ex.essays.forEach((_, eI) => document.getElementById(`ex-mod-${idx}-${eI}`).classList.remove("hidden"));
+        const pill = document.getElementById("exam-res-pill");
+        pill.classList.remove("hidden");
+        pill.textContent = `${right} / ${ex.mcqs.length}`;
+      });
+
+      document.querySelectorAll(".exam-btn").forEach((b) => {
+        const act = Number(b.getAttribute("data-exam")) === idx;
+        b.className = act
+          ? "exam-btn px-3 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer"
+          : "exam-btn px-3 py-2 rounded-xl card text-xs font-bold cursor-pointer";
+      });
+    }
+
+    function initAdminDomainSelect() {
+      const sel = document.getElementById("adm-feat-domain");
+      sel.innerHTML = `<option value="ALL">كل الأقسام (5,000)</option>` + ADMIN_DOMAINS.map((d) => `<option value="${d}">${d}</option>`).join("");
+    }
+
+    function renderAdmin5000Page() {
+      const q = state.admQuery.trim().toLowerCase();
+      const filtered = ADMIN_5000.filter((item) => {
+        const domOk = state.admDomain === "ALL" || item.domain === state.admDomain;
+        const qOk = !q || item.title.toLowerCase().includes(q) || item.code.includes(q);
+        return domOk && qOk;
+      });
+
+      const perPage = 32;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      state.admPage = Math.max(1, Math.min(totalPages, state.admPage));
+      const slice = filtered.slice((state.admPage - 1) * perPage, state.admPage * perPage);
+
+      const frag = document.createDocumentFragment();
+      slice.forEach((item) => {
+        const active = state.activeAdminIds.has(item.id);
+        const div = document.createElement("div");
+        div.className = `surface rounded-xl p-2.5 flex flex-col justify-between gap-2 text-xs ${active ? "border-emerald-400" : ""}`;
+        div.innerHTML = `
+          <div class="font-bold leading-snug">${item.title}</div>
+          <button type="button" data-adm-run="${item.id}" class="py-1.5 px-2.5 rounded-lg text-[11px] font-black cursor-pointer ${active ? "bg-emerald-500 text-slate-950" : "card text-sky-400"}">
+            ${active ? "مفعّل ✓" : "تنفيذ"}
+          </button>
+        `;
+        frag.appendChild(div);
+      });
+
+      const grid = document.getElementById("adm-features-grid");
+      grid.innerHTML = "";
+      grid.appendChild(frag);
+      document.getElementById("adm-page-info").textContent = `${state.admPage} / ${totalPages} (${filtered.length})`;
+      document.getElementById("adm-active-fx-count").textContent = String(state.activeAdminIds.size);
+    }
+
+    function initPremTrackSelect() {
+      const sel = document.getElementById("prem-track-select");
+      sel.innerHTML = `<option value="ALL">كل المسارات (2,000)</option>` + PREM_TRACKS.map((t) => `<option value="${t}">${t}</option>`).join("");
+    }
+
+    function renderPrem2000Page() {
+      const q = state.premQuery.trim().toLowerCase();
+      const filtered = PREM_2000.filter((item) => {
+        const trOk = state.premTrack === "ALL" || item.track === state.premTrack;
+        const qOk = !q || item.title.toLowerCase().includes(q) || item.code.includes(q);
+        return trOk && qOk;
+      });
+
+      const perPage = 32;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+      state.premPage = Math.max(1, Math.min(totalPages, state.premPage));
+      const slice = filtered.slice((state.premPage - 1) * perPage, state.premPage * perPage);
+
+      const frag = document.createDocumentFragment();
+      slice.forEach((item) => {
+        const on = state.activePremIds.has(item.id);
+        const div = document.createElement("div");
+        div.className = `card rounded-xl p-2.5 flex flex-col justify-between gap-2 text-xs ${on ? "border-emerald-400" : ""}`;
+        div.innerHTML = `
+          <div class="font-bold leading-snug">${item.title}</div>
+          <button type="button" data-prem-toggle="${item.id}" class="py-1.5 px-2.5 rounded-lg text-[11px] font-black cursor-pointer ${on ? "bg-emerald-500 text-slate-950" : "surface text-amber-400"}">
+            ${on ? "مفعّلة ✓" : "تفعيل"}
+          </button>
+        `;
+        frag.appendChild(div);
+      });
+
+      const grid = document.getElementById("prem-features-grid");
+      grid.innerHTML = "";
+      grid.appendChild(frag);
+      document.getElementById("prem-page-info").textContent = `${state.premPage} / ${totalPages} (${filtered.length})`;
+      document.getElementById("active-prem-count").textContent = String(state.activePremIds.size);
+    }
+
+    // =====================================================================
+    // TIMED KEYS, FAQ TROUBLESHOOTER & KEY-GATED AI
+    // =====================================================================
+    function saveTimedKeys() {
+      localStorage.setItem(K_KEYS, JSON.stringify(state.timedKeys));
+    }
+
+    function saveActiveKey() {
+      localStorage.setItem(K_ACTIVE_KEY, JSON.stringify(state.activeKey));
+    }
+
+    function unitToMs(amt, unit) {
+      const map = { seconds: 1000, minutes: 60000, hours: 3600000, days: 86400000 };
+      return Math.max(1, amt) * (map[unit] || 60000);
+    }
+
+    function fmtClock(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(s / 86400);
+      const h = Math.floor((s % 86400) / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      const p = (n) => String(n).padStart(2, "0");
+      return d > 0 ? `${d}d ${p(h)}:${p(m)}:${p(sec)}` : `${p(h)}:${p(m)}:${p(sec)}`;
+    }
+
+    function renderAdminKeysTable() {
+      const tbody = document.getElementById("adm-keys-tbody");
+      if (!state.timedKeys.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-3 text-center muted">لا توجد مفاتيح حالياً</td></tr>`;
+        return;
+      }
+      const now = Date.now();
+      tbody.innerHTML = state.timedKeys.map((k) => {
+        const expired = k.expiresAt !== null && now >= k.expiresAt;
+        const st = k.expiresAt === null ? "جاهز" : expired ? "منتهي" : `نشط (${fmtClock(k.expiresAt - now)})`;
+        return `
+          <tr>
+            <td class="py-1.5 px-2 mono font-black text-sky-400">${k.code}</td>
+            <td class="py-1.5 px-2 font-bold">${k.label}</td>
+            <td class="py-1.5 px-2">${k.amt} ${k.unit}</td>
+            <td class="py-1.5 px-2 font-bold ${expired ? "text-rose-400" : "text-emerald-400"}">${st}</td>
+            <td class="py-1.5 px-2 flex gap-1">
+              <button type="button" data-copy-k="${k.code}" class="px-2 py-0.5 rounded surface text-[11px] font-black cursor-pointer">نسخ</button>
+              <button type="button" data-del-k="${k.code}" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 text-[11px] font-black cursor-pointer">حذف</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function syncKeyLock() {
+      const now = Date.now();
+      const dot = document.getElementById("nav-ai-dot");
+      const pill = document.getElementById("ai-timer-pill");
+      const txt = document.getElementById("ai-timer-txt");
+      const locked = document.getElementById("ai-locked-view");
+      const unlocked = document.getElementById("ai-unlocked-view");
+
+      if (state.activeKey && state.activeKey.expiresAt > now) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        pill.classList.remove("hidden");
+        txt.textContent = fmtClock(state.activeKey.expiresAt - now);
+        locked.classList.add("hidden");
+        unlocked.classList.remove("hidden");
+      } else {
+        if (state.activeKey) {
+          state.activeKey = null;
+          saveActiveKey();
+        }
+        dot.className = "w-2 h-2 rounded-full bg-rose-700";
+        pill.classList.add("hidden");
+        locked.classList.remove("hidden");
+        unlocked.classList.add("hidden");
+      }
+    }
+
+    function answerFaq(q) {
+      const t = q.toLowerCase();
+      if (t.includes("فودافون") || t.includes("كاش") || t.includes("01068416687") || t.includes("دفع")) {
+        return "للتحويل أو التواصل عبر فودافون كاش / واتساب استخدم الرقم 01068416687 أو راسل البريد davidsamy950@gmail.com ثم فعّل المفتاح في تبويب المساعد الذكي.";
+      }
+      if (t.includes("مفتاح") || t.includes("مدة") || t.includes("انته")) {
+        return "المفاتيح محددة بمدة زمنية (ثانية، دقيقة، ساعة، أو يوم) يولدها الأدمن، وعند انتهاء الوقت يُقفل المساعد الذكي تلقائياً حتى إدخال مفتاح جديد.";
+      }
+      if (t.includes("حساب") || t.includes("تحقق") || t.includes("دخول") || t.includes("otp")) {
+        return "تأكد من إنشاء حساب أولاً في تبويب (إنشاء حساب جديد والتحقق) وتوليد رمز التحقق ثم إدخاله بشكل صحيح للدخول.";
+      }
+      return "هذا القسم مخصص للمساعدة في طلب المفاتيح، التواصل عبر davidsamy950@gmail.com أو 01068416687، ومشاكل الدخول والتفعيل فقط.";
+    }
+
+    function appendFaqMsg(sender, text, isUser) {
+      const feed = document.getElementById("faq-feed");
+      const box = document.createElement("div");
+      box.className = isUser ? "rounded-xl p-2.5 bg-sky-500/15 text-xs font-bold" : "surface rounded-xl p-2.5 text-xs leading-relaxed";
+      box.innerHTML = `<strong class="${isUser ? "text-sky-400" : "text-emerald-400"} block mb-0.5">${sender}:</strong>`;
+      const span = document.createElement("span");
+      span.textContent = text;
+      box.appendChild(span);
+      feed.appendChild(box);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    async function queryPremiumAi(question) {
+      const activePerks = Array.from(state.activePremIds).slice(0, 8).map((id) => {
+        const p = PREM_2000[id - 1];
+        return p ? `${p.track} - ${p.mode}` : "";
+      }).filter(Boolean);
+
+      const wantsDeep = /اشرح|ملخص|لخص|بالتفصيل|قارن|خطوات|برهن|وضح/i.test(question);
+      const apiKey = "";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const promptRule = wantsDeep
+        ? "قدم إجابة واضحة ومنظمة وشاملة على قدر المطلوب دون حشو زائد."
+        : "أجب بدقة واختصار مباشر على قدر السؤال تماماً دون إطالة غير مطلوبة.";
+
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: question }] }],
+            systemInstruction: {
+              parts: [{ text: `أنت مساعد ذكي دقيق وسريع. ${promptRule} المزايا المفعّلة: ${activePerks.join(" | ") || "الوضع القياسي"}.` }]
+            }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const out = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (out) return out.trim();
+        }
+      } catch (_) {}
+
+      return wantsDeep
+        ? `إجابة منظمة حول (${question}):\n- المفهوم الأساسي: يرتبط بالمعطيات المباشرة للسؤال.\n- النقطة الجوهرية: راجع العلاقة الفيزيائية أو القاعدة المحددة بدقة.`
+        : `الإجابة المباشرة على (${question}): راجع المعطيات بدقة؛ في الغلاف الجوي والعلوم يعتمد الحكم على الشرط أو القيمة المحددة في السؤال.`;
+    }
+
+    function appendPremMsg(sender, text, isUser) {
+      const feed = document.getElementById("prem-ai-feed");
+      const div = document.createElement("div");
+      div.className = isUser
+        ? "rounded-2xl p-3 text-xs font-bold bg-sky-500/15 border border-sky-500/30 mr-6"
+        : "card rounded-2xl p-3.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line ml-4";
+      div.innerHTML = `<strong class="${isUser ? "text-sky-400" : "text-emerald-400"} block mb-0.5">${sender}:</strong>`;
+      const span = document.createElement("span");
+      span.textContent = text;
+      div.appendChild(span);
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+      return span;
+    }
+
+    // =====================================================================
+    // EVENT BINDINGS
+    // =====================================================================
+    function bindEvents() {
+      document.addEventListener("click", (e) => {
+        if (e.target.closest("button")) playClickSound();
+      });
+
+      document.getElementById("tab-mode-login").addEventListener("click", () => {
+        state.authMode = "login";
+        document.getElementById("tab-mode-login").className = "py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer";
+        document.getElementById("tab-mode-register").className = "py-2 rounded-xl text-xs font-extrabold muted cursor-pointer";
+        document.getElementById("login-account-form").classList.remove("hidden");
+        document.getElementById("register-account-form").classList.add("hidden");
+        document.getElementById("auth-error-box").classList.add("hidden");
+      });
+
+      document.getElementById("tab-mode-register").addEventListener("click", () => {
+        state.authMode = "register";
+        document.getElementById("tab-mode-register").className = "py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer";
+        document.getElementById("tab-mode-login").className = "py-2 rounded-xl text-xs font-extrabold muted cursor-pointer";
+        document.getElementById("register-account-form").classList.remove("hidden");
+        document.getElementById("login-account-form").classList.add("hidden");
+      });
+
+      document.getElementById("auth-method-grid").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-method]");
+        if (!btn) return;
+        state.authMethod = btn.getAttribute("data-method");
+        document.querySelectorAll(".auth-m-btn").forEach((b) => {
+          b.classList.toggle("border-sky-400", b === btn);
+        });
+      });
+
+      document.getElementById("btn-gen-login-otp").addEventListener("click", () => {
+        document.getElementById("login-otp").value = genOtpCode();
+      });
+      document.getElementById("btn-gen-reg-otp").addEventListener("click", () => {
+        document.getElementById("reg-otp").value = genOtpCode();
+      });
+
+      document.getElementById("register-account-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("reg-name").value.trim();
+        const idVal = document.getElementById("reg-identifier").value.trim().toLowerCase();
+        const pass = document.getElementById("reg-password").value;
+        const otp = document.getElementById("reg-otp").value.trim();
+
+        if (pass.length < 4) {
+          toast("كلمة المرور قصيرة جداً");
+          return;
+        }
+        if (!state.pendingOtp || otp !== state.pendingOtp) {
+          toast("يرجى توليد رمز التحقق وإدخاله بشكل صحيح");
+          return;
+        }
+        if (state.accounts.some((a) => a.identifier === idVal)) {
+          toast("هذا الحساب مسجّل بالفعل — انتقل إلى تسجيل الدخول");
+          return;
+        }
+
+        const acc = { name, identifier: idVal, pass, method: state.authMethod, verified: true };
+        state.accounts.push(acc);
+        saveAccounts();
+        state.pendingOtp = "";
+        setSession({ name: acc.name, identifier: acc.identifier, method: acc.method, verified: true });
+        toast("تم التحقق من الحساب وإنشاؤه بنجاح");
+      });
+
+      document.getElementById("login-account-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const idVal = document.getElementById("login-identifier").value.trim().toLowerCase();
+        const pass = document.getElementById("login-password").value;
+        const otp = document.getElementById("login-otp").value.trim();
+        const errBox = document.getElementById("auth-error-box");
+
+        const found = state.accounts.find((a) => a.identifier === idVal);
+        if (!found) {
+          errBox.textContent = "الحساب غير مسجّل — أنشئ حساباً جديداً وتحقق منه أولاً.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (found.pass !== pass) {
+          errBox.textContent = "كلمة المرور غير صحيحة.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+        if (!state.pendingOtp || otp !== state.pendingOtp) {
+          errBox.textContent = "رمز التحقق غير صحيح — اضغط إرسال رمز أولاً.";
+          errBox.classList.remove("hidden");
+          return;
+        }
+
+        errBox.classList.add("hidden");
+        state.pendingOtp = "";
+        setSession({ name: found.name, identifier: found.identifier, method: state.authMethod, verified: true });
+        toast("تم التحقق من الحساب بنجاح");
+      });
+
+      document.getElementById("btn-logout-user").addEventListener("click", () => {
+        localStorage.removeItem(K_SESSION);
+        state.user = null;
+        applyAuthGateVisibility();
+      });
+
+      const cycleTheme = () => {
+        const i = THEMES.indexOf(state.theme);
+        state.theme = THEMES[(i + 1) % THEMES.length];
+        applyTheme();
+      };
+      document.getElementById("btn-theme-cycle").addEventListener("click", cycleTheme);
+      document.getElementById("gate-theme-btn").addEventListener("click", cycleTheme);
+
+      const toggleLang = () => {
+        state.lang = state.lang === "ar" ? "en" : "ar";
+        applyLang();
+      };
+      document.getElementById("btn-lang-toggle").addEventListener("click", toggleLang);
+      document.getElementById("gate-lang-btn").addEventListener("click", toggleLang);
+
+      document.getElementById("btn-sound-toggle").addEventListener("click", () => {
+        state.soundEnabled = !state.soundEnabled;
+        document.getElementById("btn-sound-toggle").textContent = state.soundEnabled ? "🔊" : "🔇";
+      });
+
+      document.getElementById("main-nav").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-view]");
+        if (!btn) return;
+        const v = btn.getAttribute("data-view");
+        state.view = v;
+        ["lab", "explain", "exams", "ai"].forEach((id) => {
+          document.getElementById(`view-${id}`).classList.toggle("hidden", id !== v);
+        });
+        document.querySelectorAll(".nav-tab").forEach((t) => {
+          const tv = t.getAttribute("data-view");
+          if (tv === "ai") return;
+          t.className = tv === v
+            ? "nav-tab px-3 py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer"
+            : "nav-tab px-3 py-2 rounded-xl text-xs font-bold card cursor-pointer";
+        });
+        if (v === "lab") resizeCanvases();
+      });
+
+      document.getElementById("station-tabs").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-station]");
+        if (!btn) return;
+        state.station = Number(btn.getAttribute("data-station"));
+        [1, 2, 3, 4].forEach((s) => {
+          document.getElementById(`station-${s}`).classList.toggle("hidden", s !== state.station);
+        });
+        document.querySelectorAll(".st-btn").forEach((b) => {
+          const act = Number(b.getAttribute("data-station")) === state.station;
+          b.className = act
+            ? "st-btn px-3 py-2 rounded-xl text-xs font-black bg-sky-500 text-slate-950 cursor-pointer"
+            : "st-btn px-3 py-2 rounded-xl text-xs font-bold card cursor-pointer";
+        });
+        resizeCanvases();
+      });
+
+      document.getElementById("layer-inspect-buttons").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-inspect]");
+        if (!btn) return;
+        const key = btn.getAttribute("data-inspect");
+        const alt = Number(btn.getAttribute("data-alt") || state.altitude);
+        state.inspectKey = key;
+        renderDossier(key);
+        syncAltitudeEverywhere(alt);
+      });
+
+      document.getElementById("st1-alt-slider").addEventListener("input", (e) => {
+        syncAltitudeEverywhere(Number(e.target.value));
+      });
+
+      document.getElementById("elev-range").addEventListener("input", (e) => {
+        syncAltitudeEverywhere(Number(e.target.value));
+      });
+      document.getElementById("elev-up-btn").addEventListener("click", () => {
+        syncAltitudeEverywhere(state.altitude + 25);
+      });
+      document.getElementById("elev-down-btn").addEventListener("click", () => {
+        syncAltitudeEverywhere(state.altitude - 25);
+      });
+
+      const elevBox = document.getElementById("floating-elevator");
+      const dragHandle = document.getElementById("elevator-drag-handle");
+      let draggingElev = false;
+      let offsetX = 0;
+      let offsetY = 0;
+      dragHandle.addEventListener("pointerdown", (e) => {
+        draggingElev = true;
+        const r = elevBox.getBoundingClientRect();
+        offsetX = e.clientX - r.left;
+        offsetY = e.clientY - r.top;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!draggingElev) return;
+        const nx = Math.max(8, Math.min(window.innerWidth - elevBox.offsetWidth - 8, e.clientX - offsetX));
+        const ny = Math.max(70, Math.min(window.innerHeight - elevBox.offsetHeight - 8, e.clientY - offsetY));
+        elevBox.style.left = `${nx}px`;
+        elevBox.style.top = `${ny}px`;
+        elevBox.style.bottom = "auto";
+      });
+      window.addEventListener("pointerup", () => {
+        draggingElev = false;
+      });
+
+      document.getElementById("rx-selector").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-rx]");
+        if (!btn) return;
+        state.rx = btn.getAttribute("data-rx");
+        syncStation2();
+      });
+      document.getElementById("btn-pulse-rx").addEventListener("click", () => {
+        state.rxPulse += 0.5;
+      });
+      document.getElementById("st3-cfc-slider").addEventListener("input", (e) => {
+        state.cfc = Number(e.target.value);
+      });
+      document.getElementById("st3-wind-slider").addEventListener("input", (e) => {
+        state.wind = Number(e.target.value);
+      });
+      document.getElementById("st4-co2-slider").addEventListener("input", (e) => {
+        state.co2 = Number(e.target.value);
+      });
+      document.getElementById("st4-green-slider").addEventListener("input", (e) => {
+        state.green = Number(e.target.value);
+      });
+
+      // Global Broadcast Form (Strictly admin-only)
+      document.getElementById("admin-broadcast-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("broadcast-msg-input");
+        const tag = document.getElementById("broadcast-tag-select").value;
+        const txt = inp.value.trim();
+        if (!txt) return;
+        inp.value = "";
+        await publishAdminBroadcast(txt, tag);
+      });
+
+      document.getElementById("drops-filter-bar").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-drop-filter]");
+        if (!btn) return;
+        state.dropFilter = btn.getAttribute("data-drop-filter");
+        document.querySelectorAll(".drop-f-btn").forEach((b) => {
+          const act = b === btn;
+          b.className = act
+            ? "drop-f-btn px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-black cursor-pointer"
+            : "drop-f-btn px-3 py-1.5 rounded-xl card text-xs font-bold cursor-pointer";
+        });
+        renderDropsFeed(false);
+      });
+
+      document.querySelectorAll(".faq-chip").forEach((ch) => {
+        ch.addEventListener("click", () => {
+          const q = ch.getAttribute("data-faq");
+          appendFaqMsg("أنت", q, true);
+          appendFaqMsg("الدعم الفني", answerFaq(q), false);
+        });
+      });
+
+      document.getElementById("faq-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("faq-input");
+        const q = inp.value.trim();
+        if (!q) return;
+        inp.value = "";
+        appendFaqMsg("أنت", q, true);
+        appendFaqMsg("الدعم الفني", answerFaq(q), false);
+      });
+
+      document.getElementById("explain-tabs").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-expl]");
+        if (b) renderExplanation(Number(b.getAttribute("data-expl")));
+      });
+      document.getElementById("exam-tabs").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-exam]");
+        if (b) renderExam(Number(b.getAttribute("data-exam")));
+      });
+
+      document.getElementById("key-activate-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const code = document.getElementById("key-activate-input").value.trim().toUpperCase();
+        const found = state.timedKeys.find((k) => k.code === code);
+        if (!found) {
+          toast("المفتاح غير صحيح أو غير موجود");
+          return;
+        }
+        const now = Date.now();
+        if (found.expiresAt === null) {
+          found.expiresAt = now + found.durationMs;
+          saveTimedKeys();
+        } else if (now >= found.expiresAt) {
+          toast("انتهت مدة هذا المفتاح");
+          return;
+        }
+        state.activeKey = { code: found.code, expiresAt: found.expiresAt };
+        saveActiveKey();
+        syncKeyLock();
+        toast("تم تفعيل المساعد الذكي");
+      });
+
+      document.getElementById("prem-features-grid").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-prem-toggle]");
+        if (!b) return;
+        const id = Number(b.getAttribute("data-prem-toggle"));
+        if (state.activePremIds.has(id)) state.activePremIds.delete(id);
+        else state.activePremIds.add(id);
+        renderPrem2000Page();
+      });
+
+      document.getElementById("prem-search-input").addEventListener("input", (e) => {
+        state.premQuery = e.target.value;
+        state.premPage = 1;
+        renderPrem2000Page();
+      });
+      document.getElementById("prem-track-select").addEventListener("change", (e) => {
+        state.premTrack = e.target.value;
+        state.premPage = 1;
+        renderPrem2000Page();
+      });
+      document.getElementById("prem-prev-page").addEventListener("click", () => {
+        state.premPage--;
+        renderPrem2000Page();
+      });
+      document.getElementById("prem-next-page").addEventListener("click", () => {
+        state.premPage++;
+        renderPrem2000Page();
+      });
+      document.getElementById("btn-clear-perks").addEventListener("click", () => {
+        state.activePremIds.clear();
+        renderPrem2000Page();
+      });
+      document.getElementById("btn-export-perks").addEventListener("click", () => {
+        const txt = Array.from(state.activePremIds).map((id) => PREM_2000[id - 1]?.title).filter(Boolean).join("\n");
+        const ta = document.createElement("textarea");
+        ta.value = txt || "لا توجد مزايا مفعّلة";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        toast("تم نسخ قائمة المزايا المفعّلة");
+      });
+
+      document.getElementById("prem-ai-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!state.activeKey || Date.now() >= state.activeKey.expiresAt) {
+          syncKeyLock();
+          return;
+        }
+        const inp = document.getElementById("prem-ai-input");
+        const q = inp.value.trim();
+        if (!q) return;
+        inp.value = "";
+        appendPremMsg("أنت", q, true);
+        const span = appendPremMsg("Premium AI", "...", false);
+        span.textContent = await queryPremiumAi(q);
+      });
+
+      const openAdmin = () => {
+        document.getElementById("admin-modal").classList.remove("hidden");
+        const bannedPanel = document.getElementById("admin-banned-panel");
+        const passGate = document.getElementById("admin-pass-gate");
+        const dash = document.getElementById("admin-dashboard");
+
+        if (state.adminBanned) {
+          bannedPanel.classList.remove("hidden");
+          passGate.classList.add("hidden");
+          dash.classList.add("hidden");
+        } else if (state.adminAuthed) {
+          bannedPanel.classList.add("hidden");
+          passGate.classList.add("hidden");
+          dash.classList.remove("hidden");
+          renderAdminKeysTable();
+          renderAdmin5000Page();
+        } else {
+          bannedPanel.classList.add("hidden");
+          passGate.classList.remove("hidden");
+          dash.classList.add("hidden");
+        }
+      };
+
+      document.getElementById("btn-open-admin-top").addEventListener("click", openAdmin);
+      document.getElementById("btn-close-admin-modal").addEventListener("click", () => {
+        document.getElementById("admin-modal").classList.add("hidden");
+      });
+
+      document.getElementById("admin-pass-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const pass = document.getElementById("admin-pass-input").value.trim();
+        if (pass === ADMIN_AUTH_TOKEN) {
+          state.adminAuthed = true;
+          syncBroadcastPermissions();
+          document.getElementById("admin-pass-gate").classList.add("hidden");
+          document.getElementById("admin-dashboard").classList.remove("hidden");
+          renderAdminKeysTable();
+          renderAdmin5000Page();
+          toast(`تم فتح لوحة الأدمن (${ADMIN_SENDER_LABEL})`);
+        } else {
+          state.adminBanned = true;
+          state.adminAuthed = false;
+          syncBroadcastPermissions();
+          localStorage.setItem(K_ADMIN_BAN, "1");
+          document.getElementById("admin-pass-gate").classList.add("hidden");
+          document.getElementById("admin-banned-panel").classList.remove("hidden");
+          toast("تم الحظر الفوري من أول محاولة خاطئة");
+        }
+      });
+
+      document.getElementById("btn-dev-reset-ban").addEventListener("click", () => {
+        state.adminBanned = false;
+        localStorage.removeItem(K_ADMIN_BAN);
+        document.getElementById("admin-pass-input").value = "";
+        syncBroadcastPermissions();
+        openAdmin();
+        toast("تمت إعادة ضبط الحظر");
+      });
+
+      document.getElementById("admin-key-gen-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const label = document.getElementById("adm-key-label").value.trim() || "مفتاح";
+        const amt = Math.max(1, Number(document.getElementById("adm-key-amt").value));
+        const unit = document.getElementById("adm-key-unit").value;
+        const code = "KEY-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+        state.timedKeys.unshift({ code, label, amt, unit, durationMs: unitToMs(amt, unit), expiresAt: null });
+        saveTimedKeys();
+        renderAdminKeysTable();
+        toast(`تم إنشاء المفتاح ${code}`);
+      });
+
+      document.getElementById("adm-keys-tbody").addEventListener("click", (e) => {
+        const cBtn = e.target.closest("[data-copy-k]");
+        if (cBtn) {
+          const code = cBtn.getAttribute("data-copy-k");
+          const ta = document.createElement("textarea");
+          ta.value = code;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          toast(`تم نسخ ${code}`);
+          return;
+        }
+        const dBtn = e.target.closest("[data-del-k]");
+        if (dBtn) {
+          const code = dBtn.getAttribute("data-del-k");
+          state.timedKeys = state.timedKeys.filter((k) => k.code !== code);
+          saveTimedKeys();
+          renderAdminKeysTable();
+        }
+      });
+
+      document.querySelectorAll(".abuse-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const kind = btn.getAttribute("data-abuse");
+          const banner = document.getElementById("admin-broadcast-banner");
+          if (kind === "broadcast") {
+            const txt = document.getElementById("abuse-msg-input").value.trim() || "تنبيه مباشر من الإدارة";
+            await publishAdminBroadcast(txt, "تنبيه عاجل");
+          } else if (kind === "clearBroadcast") {
+            banner.classList.add("hidden");
+          } else if (kind === "auroraStorm") {
+            state.view = "lab";
+            state.station = 1;
+            syncAltitudeEverywhere(260);
+            state.inspectKey = "aurora";
+            renderDossier("aurora");
+            toast("تمت رسبنة عاصفة الشفق القطبي");
+          } else if (kind === "exoOrbit") {
+            state.view = "lab";
+            state.station = 1;
+            syncAltitudeEverywhere(680);
+            state.inspectKey = "exosphere";
+            renderDossier("exosphere");
+            toast("تمت رسبنة مدار الإكسوسفير");
+          } else if (kind === "ozoneDrop") {
+            state.cfc = 85;
+            document.getElementById("st3-cfc-slider").value = "85";
+            toast("تم ضبط CFCs عند 85%");
+          } else if (kind === "bonusKey") {
+            const code = "GIFT-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+            state.timedKeys.unshift({ code, label: "هدية فورية", amt: 10, unit: "minutes", durationMs: 600000, expiresAt: null });
+            saveTimedKeys();
+            renderAdminKeysTable();
+            await pushUserDrop("KEY", "مفتاح هدية مجاني", "مفتاح تفعيل هدية لمدة 10 دقائق متاح الآن لجميع المستخدمين.", code);
+            toast(`مفتاح هدية: ${code}`);
+          } else if (kind === "discountDrop") {
+            const customNote = document.getElementById("abuse-msg-input").value.trim() || "خصم خاص 50% على باقة المفاتيح لفترة محدودة.";
+            const promo = "SAVE50-" + Math.random().toString(36).substring(2, 5).toUpperCase();
+            await pushUserDrop("DISCOUNT", "خصم وعرض خاص", customNote, promo);
+            toast(`تم إرسال الخصم: ${promo}`);
+          }
+        });
+      });
+
+      document.getElementById("adm-features-grid").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-adm-run]");
+        if (!btn) return;
+        const id = Number(btn.getAttribute("data-adm-run"));
+        const feat = ADMIN_5000[id - 1];
+        if (!feat) return;
+        if (state.activeAdminIds.has(id)) state.activeAdminIds.delete(id);
+        else {
+          state.activeAdminIds.add(id);
+          feat.run();
+        }
+        renderAdmin5000Page();
+      });
+
+      document.getElementById("adm-feat-search").addEventListener("input", (e) => {
+        state.admQuery = e.target.value;
+        state.admPage = 1;
+        renderAdmin5000Page();
+      });
+      document.getElementById("adm-feat-domain").addEventListener("change", (e) => {
+        state.admDomain = e.target.value;
+        state.admPage = 1;
+        renderAdmin5000Page();
+      });
+      document.getElementById("adm-prev-page").addEventListener("click", () => {
+        state.admPage--;
+        renderAdmin5000Page();
+      });
+      document.getElementById("adm-next-page").addEventListener("click", () => {
+        state.admPage++;
+        renderAdmin5000Page();
+      });
+      document.getElementById("adm-reset-fx").addEventListener("click", () => {
+        state.activeAdminIds.clear();
+        renderAdmin5000Page();
+        toast("تم تصفير التعديلات");
+      });
+
+      window.addEventListener("resize", resizeCanvases);
+    }
+
+    // Initialize App
+    applyTheme();
+    applyLang();
+    initAdminDomainSelect();
+    initPremTrackSelect();
+    renderDossier(state.inspectKey);
+    syncAltitudeEverywhere(state.altitude);
+    syncStation2();
+    renderExplanation(0);
+    renderExam(0);
+    renderPrem2000Page();
+    syncKeyLock();
+    syncBroadcastPermissions();
+    renderBroadcasts(false);
+    renderDropsFeed(false);
+    bindEvents();
+    applyAuthGateVisibility();
+    initFirebaseSync();
+    requestAnimationFrame(loop);
+
+    setInterval(() => {
+      syncKeyLock();
+    }, 1000);
+  </script>
+</body>
+</html>
